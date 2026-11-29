@@ -69,3 +69,22 @@ jobs:
           scan-ref: "scripts"
           severity: "HIGH,CRITICAL"
           exit-code: "1"
+
+  ansible-check:
+    name: Ansible Syntax Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install Ansible & validate playbook syntax
+        working-directory: ansible
+        run: |
+          python -m pip install --upgrade pip ansible-core
+          ansible-galaxy collection install community.general
+          ansible-playbook -i inventory/hosts.example.yml site.yml --syntax-check
