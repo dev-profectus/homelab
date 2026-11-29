@@ -1,0 +1,7 @@
+---
+- name: Provision and harden 24/7 Ubuntu Homelab Server
+  hosts: homeserver
+  become: true
+  roles:
+    - role: base_hardening
+      tags: ["hardening", "base"]

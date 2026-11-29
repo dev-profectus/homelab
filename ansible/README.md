@@ -1,0 +1,25 @@
+# Homelab Infrastructure as Code (Ansible)
+
+Reproducible, idempotent Ansible roles to rebuild and harden the 24/7 Ubuntu homelab server from scratch.
+
+## Quick Start
+
+1. Copy the sanitized example files to gitignored local files:
+   ```bash
+   cp ansible/inventory/hosts.example.yml ansible/inventory/hosts.yml
+   cp ansible/group_vars/all.example.yml ansible/group_vars/all.yml
+   ```
+2. Edit `hosts.yml` and `all.yml` with your real LAN IPs and SSH username.
+3. Run a **dry-run** (`--check --diff`) before applying changes:
+   ```bash
+   cd ansible
+   ansible-playbook -i inventory/hosts.yml site.yml --check --diff
+   ```
+4. Apply the playbook:
+   ```bash
+   ansible-playbook -i inventory/hosts.yml site.yml
+   ```
+
+## Implemented Roles
+
+- **`base_hardening`**: Ed25519-only OpenSSH config, declarative UFW firewall rules, Samba SMB3 hardening (no guest access), `smartd`, `unattended-upgrades`, and 60% laptop battery charge threshold unit.

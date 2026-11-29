@@ -1,0 +1,8 @@
+---
+# Copy to hosts.yml (gitignored) and set your real LAN IP and SSH user.
+all:
+  hosts:
+    homeserver:
+      ansible_host: 192.168.1.10
+      ansible_user: homelab
+      ansible_port: 22

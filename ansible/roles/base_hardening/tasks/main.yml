@@ -1,0 +1,130 @@
+---
+- name: Install core security and monitoring packages
+  ansible.builtin.apt:
+    name:
+      - ufw
+      - unattended-upgrades
+      - smartmontools
+      - samba
+      - curl
+      - ca-certificates
+    state: present
+    update_cache: true
+
+- name: Ensure smartd and unattended-upgrades are enabled
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - smartd
+    - unattended-upgrades
+
+- name: Deploy hardened OpenSSH configuration (Ed25519-only)
+  ansible.builtin.template:
+    src: 00-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "sshd -t -f %s"
+  notify: Reload ssh
+
+- name: Allow SSH strictly from trusted admin IPs and Tailscale
+  community.general.ufw:
+    rule: allow
+    src: "{{ item }}"
+    port: "22"
+    proto: tcp
+    comment: "SSH trusted admin"
+  loop: "{{ trusted_admin_ips + [tailscale_cidr] }}"
+
+- name: Allow Portainer strictly from trusted admin IPs and Tailscale
+  community.general.ufw:
+    rule: allow
+    src: "{{ item }}"
+    port: "9000"
+    proto: tcp
+    comment: "Portainer trusted admin"
+  loop: "{{ trusted_admin_ips + [tailscale_cidr] }}"
+
+- name: Allow Caddy HTTP/HTTPS (80/443) from LAN and Tailscale
+  community.general.ufw:
+    rule: allow
+    src: "{{ item.0 }}"
+    port: "{{ item.1.port }}"
+    proto: "{{ item.1.proto }}"
+    comment: "Caddy internal HTTPS"
+  loop: "{{ [lan_cidr, tailscale_cidr] | product([{'port': '80', 'proto': 'tcp'}, {'port': '443', 'proto': 'tcp'}, {'port': '443', 'proto': 'udp'}]) | list }}"
+
+- name: Allow Docker bridge containers to reach Caddy HTTPS for internal health checks
+  community.general.ufw:
+    rule: allow
+    src: "{{ docker_cidr }}"
+    port: "443"
+    proto: tcp
+    comment: "Caddy HTTPS Docker monitoring"
+
+- name: Allow Ollama and WoL proxy strictly on docker0 bridge
+  community.general.ufw:
+    rule: allow
+    interface: "{{ docker_bridge_iface }}"
+    direction: in
+    port: "{{ item }}"
+    proto: tcp
+    comment: "Ollama Docker bridge"
+  loop:
+    - "11434"
+    - "11435"
+
+- name: Allow DNS (AdGuard) and Samba from LAN and Tailscale
+  community.general.ufw:
+    rule: allow
+    src: "{{ item.0 }}"
+    port: "{{ item.1 }}"
+    comment: "LAN/Tailscale core service"
+  loop: "{{ [lan_cidr, tailscale_cidr] | product(['53', '445']) | list }}"
+
+- name: Allow Nebula mesh overlay UDP port
+  community.general.ufw:
+    rule: allow
+    port: "4242"
+    proto: udp
+    comment: "Nebula Lighthouse"
+
+- name: Enforce default deny incoming and enable UFW
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
+
+- name: Harden Samba to SMB3 and disable guest access
+  ansible.builtin.lineinfile:
+    path: /etc/samba/smb.conf
+    insertafter: '^\[global\]'
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    validate: "testparm -s %s"
+  loop:
+    - { regexp: '^\s*server min protocol\s*=', line: '   server min protocol = SMB3' }
+    - { regexp: '^\s*smb encrypt\s*=', line: '   smb encrypt = desired' }
+    - { regexp: '^\s*map to guest\s*=', line: '   map to guest = never' }
+    - { regexp: '^\s*usershare allow guests\s*=', line: '   usershare allow guests = no' }
+  notify: Reload smbd
+
+- name: Deploy laptop battery charge threshold systemd unit
+  ansible.builtin.template:
+    src: battery-charge-threshold.service.j2
+    dest: /etc/systemd/system/battery-charge-threshold.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: enable_laptop_battery_limit | bool
+  notify: Reload systemd
+
+- name: Enable battery charge threshold service
+  ansible.builtin.systemd:
+    name: battery-charge-threshold.service
+    enabled: true
+    daemon_reload: true
+  when: enable_laptop_battery_limit | bool

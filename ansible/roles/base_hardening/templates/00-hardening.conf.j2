@@ -1,0 +1,9 @@
+# Managed by Ansible — Ed25519 / FIDO2-only OpenSSH hardening
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+PubkeyAcceptedAlgorithms ssh-ed25519,sk-ssh-ed25519@openssh.com
+MaxAuthTries 3
+X11Forwarding no
+AllowAgentForwarding no

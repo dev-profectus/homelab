@@ -1,0 +1,14 @@
+---
+- name: Reload ssh
+  ansible.builtin.service:
+    name: ssh
+    state: reloaded
+
+- name: Reload smbd
+  ansible.builtin.service:
+    name: smbd
+    state: reloaded
+
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true

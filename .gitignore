@@ -1,4 +1,4 @@
-﻿.env
+.env
 *.key
 *.crt
 *.pem
@@ -6,3 +6,5 @@ rclone.conf
 password
 *secret*
 *credentials*
+ansible/inventory/hosts.yml
+ansible/group_vars/all.yml

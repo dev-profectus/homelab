@@ -1,0 +1,12 @@
+---
+lan_cidr: "192.168.1.0/24"
+tailscale_cidr: "100.64.0.0/10"
+docker_cidr: "172.16.0.0/12"
+docker_bridge_iface: "docker0"
+
+trusted_admin_ips:
+  - "192.168.1.20"
+  - "192.168.1.30"
+
+battery_charge_threshold: 60
+enable_laptop_battery_limit: true
