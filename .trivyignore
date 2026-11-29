@@ -1,0 +1,2 @@
+# Accepted risk: Caddy runs with network_mode: host to bind privileged ports 80/443
+AVD-DS-0002

@@ -2,6 +2,7 @@
 
 > Turning a repurposed laptop into a 24/7 Ubuntu server with network-wide DNS filtering, zero-exposed-port internal HTTPS, real-time observability & Telegram alerting, automated encrypted offsite backups, and on-demand RTX 3080 GPU offloading via Wake-on-LAN.
 
+[![Security CI](https://github.com/dev-profectus/homelab/actions/workflows/security.yml/badge.svg)](https://github.com/dev-profectus/homelab/actions/workflows/security.yml)
 [![OS](https://img.shields.io/badge/Ubuntu-26.04_LTS-E95420?style=flat-square&logo=ubuntu&logoColor=white)](https://ubuntu.com/)
 [![Docker](https://img.shields.io/badge/Docker-13_Containers-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
 [![Caddy](https://img.shields.io/badge/TLS-Caddy_DNS--01_HTTPS-1F88C0?style=flat-square&logo=caddy&logoColor=white)](https://caddyserver.com/)

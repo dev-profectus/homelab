@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Lightweight streaming HTTP proxy that wakes a GPU Ollama host via Wake-on-LAN on demand."""
 import http.client
 import http.server
@@ -9,7 +9,7 @@ import subprocess
 import threading
 import time
 
-LISTEN_HOST = os.getenv("WOL_PROXY_HOST", "0.0.0.0")
+LISTEN_HOST = os.getenv("WOL_PROXY_HOST", "127.0.0.1")  # Set WOL_PROXY_HOST to docker0 IP in production
 LISTEN_PORT = int(os.getenv("WOL_PROXY_PORT", "11435"))
 TARGET_HOST = os.getenv("OLLAMA_TARGET_HOST", "192.168.1.20")
 TARGET_PORT = int(os.getenv("OLLAMA_TARGET_PORT", "11434"))
