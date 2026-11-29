@@ -109,11 +109,11 @@ flowchart TB
 
 ## Highlight 2: Zero-Exposed-Port Internal HTTPS & Observability
 
-* **Wildcard TLS Without Exposing WAN Ports ([`scripts/Caddyfile.example`](scripts/Caddyfile.example)):**
+* **Wildcard TLS Without Exposing WAN Ports ([`Caddyfile`](scripts/Caddyfile.example) | [`Compose`](scripts/caddy/docker-compose.example.yml) | [`Dockerfile`](scripts/caddy/Dockerfile.example)):**
   * Built from the official `caddy:2-builder` with `github.com/caddy-dns/duckdns` using Let's Encrypt **DNS-01** validation.
   * Public DNS points strictly to `127.0.0.1` (never leaking home WAN or LAN IPs); **AdGuard Home DNS Rewrites** resolve `*.<domain>` inside the LAN, and **Tailscale Split DNS** routes the exact same hostnames over 5G/external Wi-Fi.
   * Enables clean PWAs (Open WebUI, Uptime Kuma, Beszel) and native Android apps (Jellyfin, Nextcloud) with valid trusted certificates everywhere.
-* **Observability & Automated Alerting:**
+* **Observability & Automated Alerting ([`Compose`](scripts/monitoring/docker-compose.example.yml)):**
   * **Beszel + Agent** communicate over a local **Unix socket** (zero extra TCP ports exposed), tracking CPU, RAM, `/`, `/data`, thermals, containers, and battery/UPS status.
   * **Uptime Kuma v2** (bound to `127.0.0.1`) monitors all HTTPS endpoints, TLS certificate expiry, and daily backup heartbeats — firing instant alerts to a private **Telegram** bot.
 
