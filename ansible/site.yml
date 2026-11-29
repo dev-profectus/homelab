@@ -5,3 +5,5 @@
   roles:
     - role: base_hardening
       tags: ["hardening", "base"]
+    - role: docker_host
+      tags: ["docker", "stacks"]

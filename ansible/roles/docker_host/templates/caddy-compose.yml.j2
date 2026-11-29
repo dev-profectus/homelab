@@ -1,0 +1,15 @@
+# Managed by Ansible — Requires local .env (chmod 600) with DUCKDNS_DOMAIN and DUCKDNS_TOKEN
+services:
+  caddy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: caddy
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data:/data
+      - ./config:/config
