@@ -1,0 +1,20 @@
+# Sanitized Caddy Reverse Proxy stack — Internal Wildcard HTTPS via Let's Encrypt DNS-01
+# Create a .env file (chmod 600) alongside this compose file:
+#   DUCKDNS_DOMAIN=example.duckdns.org
+#   DUCKDNS_TOKEN=<your-duckdns-token>
+# Note: After rotating tokens in .env, run: docker compose up -d --force-recreate
+
+services:
+  caddy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: caddy
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data:/data
+      - ./config:/config
