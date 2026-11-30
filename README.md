@@ -5,6 +5,7 @@
 [![Security CI](https://github.com/dev-profectus/homelab/actions/workflows/security.yml/badge.svg)](https://github.com/dev-profectus/homelab/actions/workflows/security.yml)
 [![OS](https://img.shields.io/badge/Ubuntu-26.04_LTS-E95420?style=flat-square&logo=ubuntu&logoColor=white)](https://ubuntu.com/)
 [![Docker](https://img.shields.io/badge/Docker-13_Containers-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
+[![Ansible](https://img.shields.io/badge/IaC-Ansible_4_Roles-EE0000?style=flat-square&logo=ansible&logoColor=white)](ansible/README.md)
 [![Caddy](https://img.shields.io/badge/TLS-Caddy_DNS--01_HTTPS-1F88C0?style=flat-square&logo=caddy&logoColor=white)](https://caddyserver.com/)
 [![Tailscale](https://img.shields.io/badge/VPN-Tailscale_WireGuard-4B32C3?style=flat-square&logo=tailscale&logoColor=white)](https://tailscale.com/)
 [![Backups](https://img.shields.io/badge/Backups-Restic_%2B_Rclone_AES--256-2EA44F?style=flat-square)](https://restic.net/)
@@ -128,6 +129,26 @@ Implemented in [`scripts/homelab-backup.sh`](scripts/homelab-backup.sh) and trig
 2. Uses **Restic + Rclone** (dedicated OAuth Client ID, `--pack-size 64`, `--tpslimit 2`) to upload deduplicated, **client-side AES-256 encrypted** snapshots.
 3. Covers application data, Docker named volumes, Samba shares, and critical `/etc` configs with automated retention (`14 daily / 4 weekly / 6 monthly`) and integrity checks (`restic check`).
 4. Sends a **Push Heartbeat** to Uptime Kuma strictly on success (`set -euo pipefail`); any missed or failed night triggers an immediate Telegram alert.
+
+---
+
+## Highlight 4: Reproducible Infrastructure as Code (Ansible)
+
+The entire server baseline is codified in [`ansible/`](ansible/README.md) across four idempotent roles validated automatically by `Security CI`:
+
+1. **`base_hardening`:** Ed25519-only OpenSSH, declarative `ufw` rules, Samba SMB3 hardening (`map to guest = never`), `smartd`, `unattended-upgrades`, and the 60% laptop battery threshold unit.
+2. **`docker_host`:** Docker Engine + Compose plugin, JSON log rotation, `systemd-resolved` stub disable for AdGuard DNS (`:53`), and Caddy DNS-01 + observability stack templates.
+3. **`backups_and_timers`:** `restic` + `rclone`, root-only (`0700`) secret paths, `homelab-backup.timer` (`03:00` daily), and `nextcloud-cron.timer` (`5m`).
+4. **`wol_proxy`:** `wakeonlan` helper and `ollama-wol-proxy.service` for on-demand GPU offloading.
+
+---
+
+## Threat Model & Real-World Lessons Learned
+
+* **Zero WAN Attack Surface:** Instead of exposing ports `80`/`443`/`22` or a public VPN endpoint, all external access traverses WireGuard (Tailscale) with Split DNS while public DuckDNS records stay pinned to `127.0.0.1`.
+* **Docker vs. UFW Monitoring Gotcha:** When `uptime-kuma` runs inside a Docker bridge network and probes internal Caddy HTTPS endpoints, `ufw` drops packets from `172.16.0.0/12` to host port `443` unless explicitly allowed.
+* **Container `.env` Rotation Pitfall:** Running `docker restart` does **not** reload updated `.env` values in Docker Compose — token rotation always requires `docker compose up -d --force-recreate`.
+* **DevSecOps Self-Audit:** Every push runs **5 automated checks** (`Gitleaks`, `Bandit`, `ShellCheck`, `Trivy`, and `Ansible Syntax Check`) with `contents: read` least privilege.
 
 ---
 
