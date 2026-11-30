@@ -1,0 +1,11 @@
+# Managed by Ansible
+[Unit]
+Description=Run daily encrypted homelab backup
+
+[Timer]
+OnCalendar={{ backup_schedule }}
+Persistent=true
+Unit=homelab-backup.service
+
+[Install]
+WantedBy=timers.target

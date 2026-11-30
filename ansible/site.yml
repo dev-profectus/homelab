@@ -7,3 +7,5 @@
       tags: ["hardening", "base"]
     - role: docker_host
       tags: ["docker", "stacks"]
+    - role: backups_and_timers
+      tags: ["backups", "timers"]

@@ -1,0 +1,54 @@
+---
+- name: Install backup and transfer utilities
+  ansible.builtin.apt:
+    name:
+      - restic
+      - rclone
+      - curl
+      - gzip
+    state: present
+    update_cache: true
+
+- name: Ensure root-only config and cache directories exist for Restic and Rclone
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - /root/.config/restic
+    - /root/.config/rclone
+    - /var/cache/restic
+
+- name: Deploy automated homelab backup script
+  ansible.builtin.template:
+    src: homelab-backup.sh.j2
+    dest: /usr/local/sbin/homelab-backup.sh
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Deploy backup and Nextcloud cron systemd units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - homelab-backup.service
+    - homelab-backup.timer
+    - nextcloud-cron.service
+    - nextcloud-cron.timer
+  notify: Reload systemd
+
+- name: Enable and start backup and Nextcloud cron timers
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop:
+    - homelab-backup.timer
+    - nextcloud-cron.timer

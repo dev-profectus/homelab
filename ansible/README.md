@@ -23,4 +23,5 @@ Reproducible, idempotent Ansible roles to rebuild and harden the 24/7 Ubuntu hom
 ## Implemented Roles
 
 - **`base_hardening`**: Ed25519-only OpenSSH config, declarative UFW firewall rules, Samba SMB3 hardening (no guest access), `smartd`, `unattended-upgrades`, and 60% laptop battery charge threshold unit.
-- **docker_host**: Official Docker Engine + Compose plugin, JSON log rotation, systemd-resolved stub disable (for AdGuard DNS on port 53), structured /data/appdata layout, and Caddy DNS-01 + Uptime Kuma/Beszel stack templates.
+- **`docker_host`**: Official Docker Engine + Compose plugin, JSON log rotation, `systemd-resolved` stub disable (for AdGuard DNS on port 53), structured `/data/appdata` layout, and Caddy DNS-01 + Uptime Kuma/Beszel stack templates.
+- **`backups_and_timers`**: `restic` + `rclone` setup, root-only (`0700`) secret directories, automated MariaDB dump + AES-256 offsite backup script with Uptime Kuma push heartbeat, `homelab-backup.timer` (`03:00` daily), and `nextcloud-cron.timer` (5-min interval).

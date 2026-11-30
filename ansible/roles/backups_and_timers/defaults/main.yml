@@ -1,0 +1,11 @@
+---
+restic_repository: "rclone:cloud:Backups_Homelab/restic-repo"
+backup_data_root: "/data"
+backup_schedule: "*-*-* 03:00:00"
+backup_keep_daily: 14
+backup_keep_weekly: 4
+backup_keep_monthly: 6
+
+nextcloud_container_name: "nextcloud-app"
+nextcloud_db_container_name: "nextcloud-db"
+nextcloud_cron_interval: "5min"

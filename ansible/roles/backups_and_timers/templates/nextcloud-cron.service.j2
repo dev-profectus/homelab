@@ -1,0 +1,11 @@
+# Managed by Ansible
+[Unit]
+Description=Nextcloud cron.php job
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/bin/docker exec -u www-data {{ nextcloud_container_name }} php -f /var/www/html/cron.php

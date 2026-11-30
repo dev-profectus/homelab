@@ -1,0 +1,11 @@
+# Managed by Ansible
+[Unit]
+Description=Daily encrypted offsite homelab backup (Restic + Rclone)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/local/sbin/homelab-backup.sh

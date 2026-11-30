@@ -1,0 +1,11 @@
+# Managed by Ansible
+[Unit]
+Description=Run Nextcloud cron every {{ nextcloud_cron_interval }}
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec={{ nextcloud_cron_interval }}
+Unit=nextcloud-cron.service
+
+[Install]
+WantedBy=timers.target

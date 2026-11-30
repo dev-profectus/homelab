@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Managed by Ansible — Daily encrypted offsite backup via Restic + Rclone
+set -euo pipefail
+
+export RCLONE_CONFIG="/root/.config/rclone/rclone.conf"
+export RESTIC_REPOSITORY="{{ restic_repository }}"
+export RESTIC_PASSWORD_FILE="/root/.config/restic/password"
+export RESTIC_CACHE_DIR="/var/cache/restic"
+
+RESTIC_OPTS=(
+  -o "rclone.connections=2"
+  -o "rclone.args=serve restic --stdio --drive-chunk-size 64M --tpslimit 2 --tpslimit-burst 2 --retries 10 --low-level-retries 20"
+)
+
+mkdir -p "{{ backup_data_root }}/backups"
+if docker ps --format '{{ '{{.Names}}' }}' | grep -qx '{{ nextcloud_db_container_name }}'; then
+  docker exec {{ nextcloud_db_container_name }} sh -c '
+    DUMP_BIN=$(command -v mariadb-dump || command -v mysqldump)
+    ROOT_PW="${MARIADB_ROOT_PASSWORD:-${MYSQL_ROOT_PASSWORD:-}}"
+    "$DUMP_BIN" --single-transaction --quick -uroot -p"$ROOT_PW" --all-databases
+  ' | gzip -c > "{{ backup_data_root }}/backups/nextcloud-db.sql.gz.tmp"
+  mv "{{ backup_data_root }}/backups/nextcloud-db.sql.gz.tmp" "{{ backup_data_root }}/backups/nextcloud-db.sql.gz"
+  chmod 600 "{{ backup_data_root }}/backups/nextcloud-db.sql.gz"
+fi
+
+restic "${RESTIC_OPTS[@]}" unlock || true
+restic "${RESTIC_OPTS[@]}" backup \
+  --tag homelab \
+  --pack-size 64 \
+  --exclude "{{ backup_data_root }}/appdata/nextcloud/db" \
+  --exclude "{{ backup_data_root }}/appdata/jellyfin/cache" \
+  --exclude '**/node_modules' \
+  "{{ backup_data_root }}/appdata" \
+  "{{ backup_data_root }}/backups" \
+  "{{ backup_data_root }}/share" \
+  /var/lib/docker/volumes/portainer_data/_data \
+  /var/lib/docker/volumes/open-webui/_data
+
+restic "${RESTIC_OPTS[@]}" forget \
+  --keep-daily {{ backup_keep_daily }} \
+  --keep-weekly {{ backup_keep_weekly }} \
+  --keep-monthly {{ backup_keep_monthly }} \
+  --prune
+restic "${RESTIC_OPTS[@]}" check
+
+# Push heartbeat to Uptime Kuma strictly on full backup + integrity check success
+if [ -f /root/.config/restic/kuma-push-url ]; then
+  curl -fsS --max-time 10 "$(cat /root/.config/restic/kuma-push-url)" > /dev/null || true
+fi
