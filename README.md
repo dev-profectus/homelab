@@ -128,7 +128,7 @@ flowchart TB
 
 Implemented in [`scripts/homelab-backup.sh`](scripts/homelab-backup.sh) and triggered daily at `03:00` via `systemd` timer (`Nice=10`, `IOSchedulingClass=idle`):
 
-1. Takes a consistent compressed SQL dump of MariaDB (`--single-transaction --quick`) before backing up.
+1. Takes consistent database snapshots before backing up: compressed MariaDB dump (`--single-transaction --quick`) and online SQLite backup (`sqlite3.Connection.backup`) of Vaultwarden.
 2. Uses **Restic + Rclone** (dedicated OAuth Client ID, `--pack-size 64`, `--tpslimit 2`) to upload deduplicated, **client-side AES-256 encrypted** snapshots.
 3. Covers application data, Docker named volumes, Samba shares, and critical `/etc` configs with automated retention (`14 daily / 4 weekly / 6 monthly`) and integrity checks (`restic check`).
 4. Sends a **Push Heartbeat** to Uptime Kuma strictly on success (`set -euo pipefail`); any missed or failed night triggers an immediate Telegram alert.
