@@ -37,6 +37,9 @@ flowchart TB
             OW["Open WebUI + Ollama (CPU)"]
             WOL["Custom Python WoL Proxy"]
             MON["Uptime Kuma v2 + Beszel<br/>Unix Socket Metrics & TLS/Backup Checks"]
+            SOC["log-sentinel Mini-SIEM + Shipper<br/>SSH/UFW Rules & Ollama Triage"]
+            CP["Homelab Cockpit (FastAPI + React)<br/>Zero docker.sock | Authenticated WoL"]
+            VW["Vaultwarden (Argon2id + FIDO2)<br/>Self-Hosted Password Vault"]
             Core["Nextcloud + MariaDB | Jellyfin<br/>Minecraft (Nebula Mesh) | Bots | Portainer"]
             SMB["Samba NAS"]
             BK["Restic + Rclone<br/>Daily 03:00 Encrypted Backup"]
@@ -61,6 +64,10 @@ flowchart TB
     WOL -->|"1. Magic Packet (if offline)<br/>2. Stream Inference"| OLGPU
     BK -->|"Encrypted Deduplicated Blocks"| Cloud
     BK -.->|"Success Push Heartbeat"| MON
+    CD --> SOC
+    CD --> CP
+    CD --> VW
+    SOC -->|"HIGH/CRITICAL + AI Triage"| TG
     MON -->|"Real-Time Alerts"| TG
 ```
 
