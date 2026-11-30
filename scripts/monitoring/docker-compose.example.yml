@@ -8,6 +8,9 @@ services:
     image: louislam/uptime-kuma:2
     container_name: uptime-kuma
     restart: unless-stopped
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "127.0.0.1:3002:3001"
     volumes:
@@ -18,6 +21,9 @@ services:
     image: henrygd/beszel:latest
     container_name: beszel
     restart: unless-stopped
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "127.0.0.1:8090:8090"
     volumes:
@@ -29,6 +35,9 @@ services:
     container_name: beszel-agent
     restart: unless-stopped
     network_mode: host
+    mem_limit: 128m
+    security_opt:
+      - no-new-privileges:true
     env_file:
       - .env
     environment:
