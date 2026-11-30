@@ -1,0 +1,49 @@
+---
+- name: Install Wake-on-LAN and Python runtime packages
+  ansible.builtin.apt:
+    name:
+      - wakeonlan
+      - python3
+    state: present
+    update_cache: true
+
+- name: Ensure WoL proxy cache directory exists
+  ansible.builtin.file:
+    path: "{{ wol_cache_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy manual Wake-on-LAN helper script
+  ansible.builtin.template:
+    src: acordar-pc.j2
+    dest: /usr/local/bin/acordar-pc
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy Python Ollama WoL streaming proxy
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/ollama-wol-proxy.py"
+    dest: /usr/local/sbin/ollama-wol-proxy.py
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Reload and restart ollama-wol-proxy
+
+- name: Deploy ollama-wol-proxy systemd service
+  ansible.builtin.template:
+    src: ollama-wol-proxy.service.j2
+    dest: /etc/systemd/system/ollama-wol-proxy.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload and restart ollama-wol-proxy
+
+- name: Enable and start ollama-wol-proxy service
+  ansible.builtin.systemd:
+    name: ollama-wol-proxy.service
+    enabled: true
+    state: started
+    daemon_reload: true

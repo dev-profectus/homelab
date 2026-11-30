@@ -1,0 +1,6 @@
+---
+- name: Reload and restart ollama-wol-proxy
+  ansible.builtin.systemd:
+    name: ollama-wol-proxy.service
+    daemon_reload: true
+    state: restarted

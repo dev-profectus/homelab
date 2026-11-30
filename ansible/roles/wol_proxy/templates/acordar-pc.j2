@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Managed by Ansible — Wake GPU workstation on demand
+set -euo pipefail
+exec /usr/bin/wakeonlan -i "{{ wol_broadcast_ip }}" "{{ ollama_target_mac }}"

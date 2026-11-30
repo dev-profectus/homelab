@@ -1,0 +1,22 @@
+# Managed by Ansible — Streaming Ollama Wake-on-LAN proxy
+[Unit]
+Description=Ollama Wake-on-LAN Streaming Proxy
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment="WOL_PROXY_HOST={{ wol_proxy_host }}"
+Environment="WOL_PROXY_PORT={{ wol_proxy_port }}"
+Environment="OLLAMA_TARGET_HOST={{ ollama_target_host }}"
+Environment="OLLAMA_TARGET_PORT={{ ollama_target_port }}"
+Environment="OLLAMA_TARGET_MAC={{ ollama_target_mac }}"
+Environment="WOL_BROADCAST_IP={{ wol_broadcast_ip }}"
+Environment="WOL_CACHE_DIR={{ wol_cache_dir }}"
+Environment="WOL_TIMEOUT_SEC={{ wol_timeout_sec }}"
+ExecStart=/usr/bin/python3 /usr/local/sbin/ollama-wol-proxy.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

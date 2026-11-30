@@ -9,3 +9,5 @@
       tags: ["docker", "stacks"]
     - role: backups_and_timers
       tags: ["backups", "timers"]
+    - role: wol_proxy
+      tags: ["ai", "wol"]
