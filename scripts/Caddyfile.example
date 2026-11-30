@@ -42,6 +42,34 @@
         reverse_proxy 127.0.0.1:8090
     }
 
+    @siem host siem.{$DUCKDNS_DOMAIN}
+    handle @siem {
+        @trusted_siem remote_ip 192.168.1.20 192.168.1.30 100.64.0.0/10 172.16.0.0/12 127.0.0.1 ::1
+        handle @trusted_siem {
+            reverse_proxy 127.0.0.1:8095
+        }
+        respond "Forbidden" 403
+    }
+
+    @cockpit host cockpit.{$DUCKDNS_DOMAIN}
+    handle @cockpit {
+        @trusted_cockpit remote_ip 192.168.1.20 192.168.1.30 100.64.0.0/10 172.16.0.0/12 127.0.0.1 ::1
+        handle @trusted_cockpit {
+            reverse_proxy 127.0.0.1:8097
+        }
+        respond "Forbidden" 403
+    }
+
+    @vault host vault.{$DUCKDNS_DOMAIN}
+    handle @vault {
+        header {
+            X-Frame-Options "DENY"
+            X-Content-Type-Options "nosniff"
+            Referrer-Policy "no-referrer"
+        }
+        reverse_proxy 127.0.0.1:8098
+    }
+
     @portainer host portainer.{$DUCKDNS_DOMAIN}
     handle @portainer {
         @trusted remote_ip 192.168.1.20 192.168.1.30 100.64.0.0/10 127.0.0.1 ::1

@@ -1,0 +1,27 @@
+services:
+  homelab-cockpit:
+    image: ghcr.io/dev-profectus/homelab-cockpit:0.1.1
+    container_name: homelab-cockpit
+    restart: unless-stopped
+    network_mode: bridge
+    ports:
+      - "127.0.0.1:8097:8000"
+    env_file:
+      - .env
+    volumes:
+      - /var/lib/homelab-cockpit:/data/cockpit:ro
+      - /var/lib/log-sentinel-shipper:/data/soc:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

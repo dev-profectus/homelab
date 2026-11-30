@@ -22,6 +22,13 @@ if docker ps --format '{{.Names}}' | grep -qx 'nextcloud-db'; then
   chmod 600 /data/backups/nextcloud-db.sql.gz
 fi
 
+if [ -f /data/appdata/vaultwarden/data/db.sqlite3 ]; then
+  rm -f /data/backups/vaultwarden-db.sqlite3.tmp
+  python3 -c 'import sqlite3; s=sqlite3.connect("/data/appdata/vaultwarden/data/db.sqlite3"); d=sqlite3.connect("/data/backups/vaultwarden-db.sqlite3.tmp"); s.backup(d); d.close(); s.close()'
+  mv /data/backups/vaultwarden-db.sqlite3.tmp /data/backups/vaultwarden-db.sqlite3
+  chmod 600 /data/backups/vaultwarden-db.sqlite3
+fi
+
 restic "${RESTIC_OPTS[@]}" unlock || true
 restic "${RESTIC_OPTS[@]}" backup \
   --tag homelab \
