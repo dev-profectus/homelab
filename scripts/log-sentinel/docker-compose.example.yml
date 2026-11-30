@@ -1,0 +1,25 @@
+﻿services:
+  log-sentinel:
+    image: ghcr.io/dev-profectus/log-sentinel:0.2.0
+    container_name: log-sentinel
+    restart: unless-stopped
+    network_mode: bridge
+    ports:
+      - "127.0.0.1:8095:8000"
+    environment:
+      - OLLAMA_URL=http://172.17.0.1:11434
+      - OLLAMA_MODEL=llama3.2:3b
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
