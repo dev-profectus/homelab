@@ -12,7 +12,7 @@ services:
       - ROCKET_PORT=8080
       - SIGNUPS_ALLOWED=false
       - INVITATIONS_ALLOWED=false
-      - SHOW_PASSWORD_HINT=${SHOW_PASSWORD_HINT:-false}
+      - SHOW_PASSWORD_HINT=false
       - EMERGENCY_ACCESS_ALLOWED=false
       - SENDS_ALLOWED=false
       - WEBSOCKET_ENABLED=true
