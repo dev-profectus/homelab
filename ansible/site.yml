@@ -11,3 +11,5 @@
       tags: ["backups", "timers"]
     - role: wol_proxy
       tags: ["ai", "wol"]
+    - role: soc_and_cockpit
+      tags: ["soc", "cockpit", "vault"]

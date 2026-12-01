@@ -5,7 +5,7 @@
 [![Security CI](https://github.com/dev-profectus/homelab/actions/workflows/security.yml/badge.svg)](https://github.com/dev-profectus/homelab/actions/workflows/security.yml)
 [![OS](https://img.shields.io/badge/Ubuntu-26.04_LTS-E95420?style=flat-square&logo=ubuntu&logoColor=white)](https://ubuntu.com/)
 [![Docker](https://img.shields.io/badge/Docker-16_Containers-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
-[![Ansible](https://img.shields.io/badge/IaC-Ansible_4_Roles-EE0000?style=flat-square&logo=ansible&logoColor=white)](ansible/README.md)
+[![Ansible](https://img.shields.io/badge/IaC-Ansible_5_Roles-EE0000?style=flat-square&logo=ansible&logoColor=white)](ansible/README.md)
 [![Caddy](https://img.shields.io/badge/TLS-Caddy_DNS--01_HTTPS-1F88C0?style=flat-square&logo=caddy&logoColor=white)](https://caddyserver.com/)
 [![Tailscale](https://img.shields.io/badge/VPN-Tailscale_WireGuard-4B32C3?style=flat-square&logo=tailscale&logoColor=white)](https://tailscale.com/)
 [![Backups](https://img.shields.io/badge/Backups-Restic_%2B_Rclone_AES--256-2EA44F?style=flat-square)](https://restic.net/)
@@ -144,12 +144,13 @@ Implemented in [`scripts/homelab-backup.sh`](scripts/homelab-backup.sh) and trig
 
 ## Highlight 4: Reproducible Infrastructure as Code (Ansible)
 
-The entire server baseline is codified in [`ansible/`](ansible/README.md) across four idempotent roles validated automatically by `Security CI`:
+The entire server baseline is codified in [`ansible/`](ansible/README.md) across five idempotent roles validated automatically by `Security CI`:
 
 1. **`base_hardening`:** Ed25519-only OpenSSH, declarative `ufw` rules, Samba SMB3 hardening (`map to guest = never`), `smartd`, `unattended-upgrades`, and the 60% laptop battery threshold unit.
 2. **`docker_host`:** Docker Engine + Compose plugin, JSON log rotation, `systemd-resolved` stub disable for AdGuard DNS (`:53`), and Caddy DNS-01 + observability stack templates.
 3. **`backups_and_timers`:** `restic` + `rclone`, root-only (`0700`) secret paths, `homelab-backup.timer` (`03:00` daily), and `nextcloud-cron.timer` (`5m`).
 4. **`wol_proxy`:** `wakeonlan` helper and `ollama-wol-proxy.service` for on-demand GPU offloading.
+5. **`soc_and_cockpit`:** Appdata directories for `log-sentinel`, `homelab-cockpit`, and `vaultwarden` plus hardened `log-sentinel-shipper.timer` (5m) and `cockpit-collector.timer` (30s) units.
 
 ---
 

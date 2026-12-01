@@ -26,3 +26,4 @@ Reproducible, idempotent Ansible roles to rebuild and harden the 24/7 Ubuntu hom
 - **`docker_host`**: Official Docker Engine + Compose plugin, JSON log rotation, `systemd-resolved` stub disable (for AdGuard DNS on port 53), structured `/data/appdata` layout, and Caddy DNS-01 + Uptime Kuma/Beszel stack templates.
 - **`backups_and_timers`**: `restic` + `rclone` setup, root-only (`0700`) secret directories, automated MariaDB dump + AES-256 offsite backup script with Uptime Kuma push heartbeat, `homelab-backup.timer` (`03:00` daily), and `nextcloud-cron.timer` (5-min interval).
 - **`wol_proxy`**: `wakeonlan` CLI helper (`/usr/local/bin/acordar-pc`) and `ollama-wol-proxy.service` for hands-free on-demand GPU workstation wakeups.
+- **`soc_and_cockpit`**: Appdata layout for `log-sentinel`, `homelab-cockpit`, and `vaultwarden`, plus hardened `log-sentinel-shipper.timer` (5m) and read-only `cockpit-collector.timer` (30s) systemd units.
