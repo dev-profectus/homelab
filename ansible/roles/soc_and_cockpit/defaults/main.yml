@@ -1,0 +1,6 @@
+---
+soc_data_root: "/data"
+shipper_interval: "5min"
+collector_interval: "30s"
+siem_local_url: "http://127.0.0.1:8095/analyze"
+shipper_log_files: "/var/log/auth.log,/var/log/ufw.log"

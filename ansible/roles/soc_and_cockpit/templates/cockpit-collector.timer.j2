@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Homelab Cockpit read-only snapshot periodically
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec={{ collector_interval }}
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

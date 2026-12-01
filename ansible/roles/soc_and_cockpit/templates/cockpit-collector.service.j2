@@ -1,0 +1,11 @@
+[Unit]
+Description=Homelab Cockpit Read-Only Telemetry Snapshot Collector
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/cockpit-collector.py
+StateDirectory=homelab-cockpit
+StateDirectoryMode=0755
+Nice=10
+IOSchedulingClass=idle
