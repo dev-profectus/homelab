@@ -23,6 +23,13 @@ if docker ps --format '{{ '{{.Names}}' }}' | grep -qx '{{ nextcloud_db_container
   chmod 600 "{{ backup_data_root }}/backups/nextcloud-db.sql.gz"
 fi
 
+if [ -f "{{ backup_data_root }}/appdata/vaultwarden/data/db.sqlite3" ]; then
+  rm -f "{{ backup_data_root }}/backups/vaultwarden-db.sqlite3.tmp"
+  python3 -c 'import sqlite3; s=sqlite3.connect("{{ backup_data_root }}/appdata/vaultwarden/data/db.sqlite3"); d=sqlite3.connect("{{ backup_data_root }}/backups/vaultwarden-db.sqlite3.tmp"); s.backup(d); d.close(); s.close()'
+  mv "{{ backup_data_root }}/backups/vaultwarden-db.sqlite3.tmp" "{{ backup_data_root }}/backups/vaultwarden-db.sqlite3"
+  chmod 600 "{{ backup_data_root }}/backups/vaultwarden-db.sqlite3"
+fi
+
 restic "${RESTIC_OPTS[@]}" unlock || true
 restic "${RESTIC_OPTS[@]}" backup \
   --tag homelab \
