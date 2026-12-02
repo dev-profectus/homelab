@@ -37,7 +37,7 @@ flowchart TB
             OW["Open WebUI + Ollama (CPU)"]
             WOL["Custom Python WoL Proxy"]
             MON["Uptime Kuma v2 + Beszel<br/>Unix Socket Metrics & TLS/Backup Checks"]
-            SOC["log-sentinel Mini-SIEM + Shipper<br/>SSH/UFW Rules & Ollama Triage"]
+            SOC["log-sentinel Mini-SIEM + Shipper<br/>4-Source Rules (SSH/UFW/Caddy/AdGuard)"]
             CP["Homelab Cockpit (FastAPI + React)<br/>Zero docker.sock | Authenticated WoL"]
             VW["Vaultwarden (Argon2id + FIDO2)<br/>Self-Hosted Password Vault"]
             Core["Nextcloud + MariaDB | Jellyfin<br/>Minecraft (Nebula Mesh) | Bots | Portainer"]
@@ -92,7 +92,7 @@ flowchart TB
 | :--- | :--- | :--- |
 | **Reverse Proxy & TLS** | Caddy (`caddy-dns/duckdns`) | Internal HTTP/2 & HTTP/3 wildcard HTTPS via Let's Encrypt DNS-01 (zero WAN ports) |
 | **Observability & Alerts** | Uptime Kuma v2 + Beszel | Service/TLS monitoring, backup heartbeats, CPU/RAM/thermal/battery metrics & Telegram alerts |
-| **Mini-SOC & SIEM** | [log-sentinel](https://github.com/dev-profectus/log-sentinel) + Shipper | Hardened FastAPI Mini-SIEM (LS001–LS005, MITRE/NIS2) with incremental 5-min host shipper, local Ollama triage & Telegram alerts |
+| **Mini-SOC & SIEM** | [log-sentinel](https://github.com/dev-profectus/log-sentinel) + Shipper | Hardened FastAPI Mini-SIEM (LS001–LS006, MITRE/NIS2) with incremental 5-min host shipper, local Ollama triage & Telegram alerts |
 | **Network & DNS** | AdGuard Home | Network-wide ad/tracker blocking (IPv4 + IPv6 Link-Local DNS, Quad9 DoH) & local DNS rewrites |
 | **Remote Access** | Tailscale + Nebula | Private WireGuard Subnet Router + Split DNS (personal devices) & isolated Nebula mesh (Minecraft) |
 | **Local AI** | Open WebUI + Ollama | Unified PWA chat UI backed by both 24/7 CPU models and on-demand RTX 3080 models |
@@ -156,7 +156,7 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 
 ## Highlight 5: Self-Hosted Mini-SOC (`log-sentinel` + Incremental Shipper)
 
-* **Hardened SIEM Container ([`Compose`](scripts/log-sentinel/docker-compose.example.yml)):** Runs [`ghcr.io/dev-profectus/log-sentinel:0.2.0`](https://github.com/dev-profectus/log-sentinel) bound strictly to `127.0.0.1:8095` behind a Caddy `remote_ip` allowlist (`read_only: true`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit: 256m` — **100/100** on `compose-guard`), monitored 24/7 by Uptime Kuma.
+* **Hardened SIEM Container ([`Compose`](scripts/log-sentinel/docker-compose.example.yml)):** Runs [`ghcr.io/dev-profectus/log-sentinel:1.0.0`](https://github.com/dev-profectus/log-sentinel) bound strictly to `127.0.0.1:8095` behind a Caddy `remote_ip` allowlist (`read_only: true`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit: 256m` — **100/100** on `compose-guard`), monitored 24/7 by Uptime Kuma.
 * **Zero-Noise Incremental Shipper ([`scripts/log-sentinel-shipper.py`](scripts/log-sentinel-shipper.py)):** Triggered every 5 minutes by a hardened `systemd` timer (`ProtectSystem=strict`, `NoNewPrivileges=true`). Tracks file `inode` + byte offsets across `logrotate`, runs fast deterministic analysis (`use_ai: false`) first, and only invokes local Ollama (`llama3.2:3b`) + private Telegram alerts on new `HIGH`/`CRITICAL` findings outside a 1-hour cooldown.
 
 ---
