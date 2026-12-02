@@ -18,7 +18,7 @@
 Instead of paying for multiple SaaS subscriptions or leaving a power-hungry desktop running 24/7, I designed a **two-tier hybrid homelab**:
 
 1. **Always-On Low-Power Core (`homeserver`):** A repurposed ASUS laptop running Ubuntu 26.04 LTS 24/7 for DNS filtering, internal HTTPS reverse proxy, private cloud, media streaming, NAS storage, observability, lightweight LLMs, and VPN routing.
-2. **On-Demand GPU Worker (`workstation`):** A Windows 11 desktop with an **RTX 3080 (10 GB VRAM)** that stays asleep or powered off until I actually send a prompt to a larger LLM â€” waking up automatically via **Wake-on-LAN** and returning to **S3 Sleep** when idle.
+2. **On-Demand GPU Worker (`workstation`):** A Windows 11 desktop with an **RTX 3080 (10 GB VRAM)** that stays asleep or powered off until I actually send a prompt to a larger LLM — waking up automatically via **Wake-on-LAN** and returning to **S3 Sleep** when idle.
 
 ---
 
@@ -30,7 +30,7 @@ flowchart TB
     Router["Wi-Fi 7 Router (MLO)<br/>Zero Port Forwarding | Isolated Guest Subnet"]
 
     subgraph LAN["Private Home LAN (IPv4 + IPv6)"]
-        subgraph Server["24/7 Server (Ubuntu 26.04 LTS â€” i7-8750H, 16 GB RAM)"]
+        subgraph Server["24/7 Server (Ubuntu 26.04 LTS — i7-8750H, 16 GB RAM)"]
             TS["Tailscale Subnet Router<br/>+ Split DNS"]
             AG["AdGuard Home<br/>Network-Wide DNS (DoH Quad9) & Rewrites"]
             CD["Caddy Reverse Proxy<br/>Wildcard Let's Encrypt HTTPS (DNS-01)"]
@@ -82,7 +82,7 @@ flowchart TB
 | **Mobile & Remote** | Ryzen 7 5800H Laptop, Flagship Phone (Wi-Fi 7 MLO), Tablet | Remote HTTPS PWAs & native apps via Tailscale Split DNS + SMB |
 
 * **Battery Protection & Built-In UPS:** A custom `systemd` unit pins `/sys/class/power_supply/BAT0/charge_control_end_threshold` to **60%** on every boot (bypassing the battery in AC idle at ~58%). Combined with Beszel's `< 40%` battery alert, the laptop battery doubles as a free **power-outage UPS** with Telegram alerting.
-* **Disk & Thermal Monitoring:** `smartmontools` (`smartd`) + Beszel (`hwmon`) track SMART health and temperatures continuously; CPU idles around **46 Â°C** with ~5 GB / 14 GB RAM used across 16 containers.
+* **Disk & Thermal Monitoring:** `smartmontools` (`smartd`) + Beszel (`hwmon`) track SMART health and temperatures continuously; CPU idles around **46 °C** with ~5 GB / 14 GB RAM used across 16 containers.
 
 ---
 
@@ -107,13 +107,13 @@ flowchart TB
 ## Highlight 1: Hands-Free RTX 3080 Offload (WoL Proxy + Auto-Sleep)
 
 1. **Zero-Dependency Python Streaming Proxy ([`scripts/ollama-wol-proxy.py`](scripts/ollama-wol-proxy.py)):**
-   * Caches `/api/tags` and `/api/version` locally so GPU models remain visible in Open WebUI while the desktop is off â€” background polling never triggers accidental wakeups.
+   * Caches `/api/tags` and `/api/version` locally so GPU models remain visible in Open WebUI while the desktop is off — background polling never triggers accidental wakeups.
    * On inference requests (`/api/chat`, `/api/generate`, `/v1/*`), if the workstation is offline, it sends a **Wake-on-LAN Magic Packet**, waits until Ollama responds, and streams tokens back in real time.
 2. **Pre-Login Windows Boot Service:**
    * A Windows Scheduled Task (`SYSTEM`) launches `ollama serve` at boot with `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KEEP_ALIVE=10m`, working even at the lock screen.
 3. **Smart Auto-Sleep ([`scripts/check-idle-autosleep.ps1`](scripts/check-idle-autosleep.ps1)):**
-   * Runs every 5 minutes and suspends to **S3 Sleep (~2â€“4 W, ~3 s next wake)** only when:
-     1. No interactive user session (`explorer.exe` absent â€” never interrupts gaming/coding or `Win+L`);
+   * Runs every 5 minutes and suspends to **S3 Sleep (~2–4 W, ~3 s next wake)** only when:
+     1. No interactive user session (`explorer.exe` absent — never interrupts gaming/coding or `Win+L`);
      2. Zero models loaded in VRAM (`/api/ps` empty) and no active TCP connections on Ollama's port;
      3. Two consecutive idle checks (~10 min after VRAM unload).
 
@@ -127,7 +127,7 @@ flowchart TB
   * Enables clean PWAs (Open WebUI, Uptime Kuma, Beszel) and native Android apps (Jellyfin, Nextcloud) with valid trusted certificates everywhere.
 * **Observability & Automated Alerting ([`Compose`](scripts/monitoring/docker-compose.example.yml)):**
   * **Beszel + Agent** communicate over a local **Unix socket** (zero extra TCP ports exposed), tracking CPU, RAM, `/`, `/data`, thermals, containers, and battery/UPS status.
-  * **Uptime Kuma v2** (bound to `127.0.0.1`) monitors all HTTPS endpoints, TLS certificate expiry, and daily backup heartbeats â€” firing instant alerts to a private **Telegram** bot.
+  * **Uptime Kuma v2** (bound to `127.0.0.1`) monitors all HTTPS endpoints, TLS certificate expiry, and daily backup heartbeats — firing instant alerts to a private **Telegram** bot.
 
 ---
 
@@ -165,7 +165,7 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 
 * **Zero WAN Attack Surface:** Instead of exposing ports `80`/`443`/`22` or a public VPN endpoint, all external access traverses WireGuard (Tailscale) with Split DNS while public DuckDNS records stay pinned to `127.0.0.1`.
 * **Docker vs. UFW Monitoring Gotcha:** When `uptime-kuma` runs inside a Docker bridge network and probes internal Caddy HTTPS endpoints, `ufw` drops packets from `172.16.0.0/12` to host port `443` unless explicitly allowed.
-* **Container `.env` Rotation Pitfall:** Running `docker restart` does **not** reload updated `.env` values in Docker Compose â€” token rotation always requires `docker compose up -d --force-recreate`.
+* **Container `.env` Rotation Pitfall:** Running `docker restart` does **not** reload updated `.env` values in Docker Compose — token rotation always requires `docker compose up -d --force-recreate`.
 * **DevSecOps Self-Audit:** Every push runs **6 automated checks** (`Gitleaks`, `Bandit`, `ShellCheck`, `Trivy`, `Ansible Syntax Check`, and my own [`compose-guard`](https://github.com/dev-profectus/compose-guard) container image) with `contents: read` least privilege.
 
 ---
