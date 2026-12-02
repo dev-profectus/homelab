@@ -10,6 +10,15 @@
         resolvers 1.1.1.1 9.9.9.9
     }
 
+    log {
+        output file /var/log/caddy/access.json {
+            roll_size 10mb
+            roll_keep 3
+            roll_keep_for 72h
+        }
+        format json
+    }
+
     @ai host ai.{$DUCKDNS_DOMAIN}
     handle @ai {
         reverse_proxy 127.0.0.1:3000
