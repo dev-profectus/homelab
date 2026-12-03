@@ -99,5 +99,5 @@ jobs:
       - name: Run compose-guard on Compose templates
         run: |
           docker run --rm -v "${{ github.workspace }}/scripts:/scan:ro" \
-            ghcr.io/dev-profectus/compose-guard:0.2.1 \
+            ghcr.io/dev-profectus/compose-guard:1.0.0 \
             /scan --ignore CG002 --fail-on high
