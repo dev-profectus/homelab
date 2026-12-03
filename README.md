@@ -176,6 +176,7 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 * **Network Segmentation:** Dedicated Wi-Fi 7 MLO SSID (WPA3), isolated Guest Wi-Fi subnet, and strict Nebula firewall rules allowing friends only TCP `25565` (Minecraft).
 * **SSH, Proxy & Host Firewall:** OpenSSH hardened to **Ed25519 keys only** (`PasswordAuthentication no`, `PermitRootLogin no`). `ufw` restricts SSH and Portainer strictly to trusted static IPs and Tailscale CIDR, restricts Caddy (`80/443`) to LAN/Tailscale, and binds local AI proxy ports strictly to `docker0`. Portainer's HTTPS route enforces an additional `remote_ip` allowlist in Caddy.
 * **Endpoint Security:** Workstation SMB shares enforce **SMB3 encryption** (`EncryptData = True`) on Private network profiles only with dedicated hidden local credentials.
+* **Identity & Hardware MFA:** Critical control-plane accounts (password vault, DNS/proxy admin, code forge, and VPN identity provider) are decoupled from consumer Big-Tech SSO and protected with redundant physical **FIDO2 hardware security keys** alongside open-source E2EE TOTP.
 
 ---
 
