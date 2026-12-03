@@ -17,6 +17,7 @@ TARGET_MAC = os.getenv("OLLAMA_TARGET_MAC", "AA:BB:CC:DD:EE:FF")
 BROADCAST_IP = os.getenv("WOL_BROADCAST_IP", "192.168.1.255")
 CACHE_DIR = os.getenv("WOL_CACHE_DIR", "/var/lib/ollama-wol-proxy")
 WOL_TIMEOUT_SEC = int(os.getenv("WOL_TIMEOUT_SEC", "90"))
+MAX_BODY_BYTES = int(os.getenv("WOL_MAX_BODY_BYTES", str(64 * 1024 * 1024)))
 
 WAKE_PREFIXES = ("/api/chat", "/api/generate", "/api/embed", "/api/embeddings", "/api/pull", "/v1/")
 HOP_BY_HOP = {
@@ -82,7 +83,14 @@ class OllamaWoLHandler(http.server.BaseHTTPRequestHandler):
         self.wfile.flush()
 
     def handle_request(self):
-        length = int(self.headers.get("Content-Length", "0") or "0")
+        try:
+            length = int(self.headers.get("Content-Length", "0") or "0")
+        except ValueError:
+            return self.send_json_bytes(400, b'{"error":"Invalid Content-Length header"}')
+        if length < 0:
+            return self.send_json_bytes(400, b'{"error":"Negative Content-Length header"}')
+        if length > MAX_BODY_BYTES:
+            return self.send_json_bytes(413, b'{"error":"Request payload too large"}')
         body = self.rfile.read(length) if length > 0 else None
         path = self.path
         should_wake = any(path.startswith(p) for p in WAKE_PREFIXES)
