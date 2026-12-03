@@ -23,7 +23,12 @@ from urllib.parse import urlparse
 
 ENV_FILE = Path("/etc/log-sentinel-shipper.env")
 STATE_PATH = Path("/var/lib/log-sentinel-shipper/state.json")
-DEFAULT_LOG_FILES = ("/var/log/auth.log", "/var/log/ufw.log")
+DEFAULT_LOG_FILES = (
+    "/var/log/auth.log",
+    "/var/log/ufw.log",
+    "/data/appdata/caddy/logs/access.json",
+    "/data/appdata/adguard/work/data/querylog.json",
+)
 MAX_INITIAL_BYTES = 65_536
 MAX_CHUNK_BYTES = 400_000
 MAX_TELEGRAM_CHARS = 3_900
