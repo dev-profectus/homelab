@@ -46,7 +46,7 @@ def wake_and_wait():
         last_sent = 0.0
         while time.time() < deadline:
             if time.time() - last_sent >= 10.0:
-                subprocess.run(["wakeonlan", "-i", BROADCAST_IP, TARGET_MAC], check=False)
+                subprocess.run(["wakeonlan", "-i", BROADCAST_IP, TARGET_MAC], check=False, timeout=5)
                 last_sent = time.time()
             if target_is_up(timeout=1.5):
                 return True
@@ -146,8 +146,8 @@ class OllamaWoLHandler(http.server.BaseHTTPRequestHandler):
                     self.wfile.flush()
                 self.wfile.write(b"0\r\n\r\n")
             self.wfile.flush()
-        except Exception as exc:
-            self.send_json_bytes(502, json.dumps({"error": str(exc)}).encode("utf-8"))
+        except (OSError, http.client.HTTPException):
+            self.send_json_bytes(502, b'{"error":"Upstream GPU backend error"}')
         finally:
             conn.close()
 
