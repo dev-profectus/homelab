@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Incremental host log shipper for log-sentinel Mini-SIEM with Telegram alerts.
 
 Sanitized homelab template:
@@ -130,6 +130,7 @@ def post_analyze(
     *,
     use_ai: bool,
     timeout: int,
+    api_key: str = "",
 ) -> dict[str, Any]:
     """Send raw logs to local log-sentinel /analyze endpoint."""
     parsed = urlparse(siem_url)
@@ -148,11 +149,14 @@ def post_analyze(
     )
     conn = conn_cls(host, port, timeout=timeout)
     try:
+        headers = {"Content-Type": "application/json"}
+        if api_key:
+            headers["X-API-Key"] = api_key
         conn.request(
             "POST",
             path,
             body=payload,
-            headers={"Content-Type": "application/json"},
+            headers=headers,
         )
         resp = conn.getresponse()
         body = resp.read().decode("utf-8", errors="replace")
@@ -230,6 +234,7 @@ def main() -> int:
     load_env_file(ENV_FILE)
 
     siem_url = os.getenv("SIEM_URL", "http://127.0.0.1:8095/analyze")
+    siem_api_key = os.getenv("SIEM_API_KEY", "").strip()
     log_files_raw = os.getenv("LOG_FILES", ",".join(DEFAULT_LOG_FILES))
     log_files = [item.strip() for item in log_files_raw.split(",") if item.strip()]
     notify_severities = {
@@ -250,6 +255,7 @@ def main() -> int:
             SYNTHETIC_TEST_LOGS,
             use_ai=use_ai_on_alert,
             timeout=ai_timeout if use_ai_on_alert else 15,
+            api_key=siem_api_key,
         )
         alerts = result.get("alerts", [])
         msg = format_message(hostname, alerts, result.get("ai_summary"), is_test=True)
@@ -270,7 +276,7 @@ def main() -> int:
         save_state(STATE_PATH, state)
         return 0
 
-    result = post_analyze(siem_url, logs_chunk, use_ai=False, timeout=15)
+    result = post_analyze(siem_url, logs_chunk, use_ai=False, timeout=15, api_key=siem_api_key)
     raw_alerts = result.get("alerts", [])
 
     now = time.time()
@@ -293,7 +299,7 @@ def main() -> int:
         ai_summary: str | None = None
         if use_ai_on_alert:
             try:
-                ai_res = post_analyze(siem_url, logs_chunk, use_ai=True, timeout=ai_timeout)
+                ai_res = post_analyze(siem_url, logs_chunk, use_ai=True, timeout=ai_timeout, api_key=siem_api_key)
                 ai_summary = ai_res.get("ai_summary")
             except (RuntimeError, OSError) as exc:
                 ai_summary = f"(AI triage unavailable this cycle: {exc})"
