@@ -88,6 +88,11 @@
         respond "Forbidden" 403
     }
 
+    @fees host fees.{$DUCKDNS_DOMAIN}
+    handle @fees {
+        reverse_proxy 127.0.0.1:8099
+    }
+
     handle {
         abort
     }
