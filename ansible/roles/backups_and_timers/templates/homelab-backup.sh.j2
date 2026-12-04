@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Managed by Ansible — Daily encrypted offsite backup via Restic + Rclone
 set -euo pipefail
+# Every dump/temp file must be root-only (0600) from the moment it is created.
+umask 077
 
 export RCLONE_CONFIG="/root/.config/rclone/rclone.conf"
 export RESTIC_REPOSITORY="{{ restic_repository }}"
@@ -12,12 +14,14 @@ RESTIC_OPTS=(
   -o "rclone.args=serve restic --stdio --drive-chunk-size 64M --tpslimit 2 --tpslimit-burst 2 --retries 10 --low-level-retries 20"
 )
 
-mkdir -p "{{ backup_data_root }}/backups"
+install -d -m 0700 -o root -g root "{{ backup_data_root }}/backups"
 if docker ps --format '{{ '{{.Names}}' }}' | grep -qx '{{ nextcloud_db_container_name }}'; then
   docker exec {{ nextcloud_db_container_name }} sh -c '
     DUMP_BIN=$(command -v mariadb-dump || command -v mysqldump)
-    ROOT_PW="${MARIADB_ROOT_PASSWORD:-${MYSQL_ROOT_PASSWORD:-}}"
-    "$DUMP_BIN" --single-transaction --quick -uroot -p"$ROOT_PW" --all-databases
+    # Password via environment (MYSQL_PWD), never in argv (visible in host ps).
+    MYSQL_PWD="${MARIADB_ROOT_PASSWORD:-${MYSQL_ROOT_PASSWORD:-}}"
+    export MYSQL_PWD
+    "$DUMP_BIN" --single-transaction --quick -uroot --all-databases
   ' | gzip -c > "{{ backup_data_root }}/backups/nextcloud-db.sql.gz.tmp"
   mv "{{ backup_data_root }}/backups/nextcloud-db.sql.gz.tmp" "{{ backup_data_root }}/backups/nextcloud-db.sql.gz"
   chmod 600 "{{ backup_data_root }}/backups/nextcloud-db.sql.gz"

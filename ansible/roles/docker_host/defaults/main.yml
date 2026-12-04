@@ -3,11 +3,12 @@ homelab_user: "homelab"
 data_root: "/data"
 appdata_dir: "/data/appdata"
 disable_resolved_stub_listener: true
+backups_dir: "/data/backups"
 
 homelab_base_dirs:
   - "/data/appdata"
   - "/data/appdata/caddy"
+  - "/data/appdata/caddy/logs"
   - "/data/appdata/monitoring"
-  - "/data/backups"
   - "/data/media"
   - "/data/share"

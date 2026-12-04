@@ -1,9 +1,31 @@
-# Sanitized Observability Stack — Uptime Kuma v2 + Beszel (Unix Socket, zero extra TCP ports)
+# Sanitized Observability Stack — Uptime Kuma v2 + Beszel, Docker API via read-only socket proxy
 # Create a .env file (chmod 600) alongside this compose file:
 #   BESZEL_KEY="ssh-ed25519 AAAA..."
 #   BESZEL_TOKEN="<your-beszel-agent-token>"
 
 services:
+  # Read-only Docker API facade: only GET /containers*, /info (+ default /version, /_ping).
+  # POST/DELETE/exec are denied, so a compromised consumer cannot control the host.
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.3.0
+    container_name: docker-socket-proxy
+    restart: unless-stopped
+    mem_limit: 64m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      CONTAINERS: 1
+      INFO: 1
+      POST: 0
+    networks:
+      - docker-proxy
+      - default
+    ports:
+      # Loopback only, for the host-network beszel-agent (Kuma uses the internal network).
+      - "127.0.0.1:2375:2375"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
   uptime-kuma:
     image: louislam/uptime-kuma:2
     container_name: uptime-kuma
@@ -15,7 +37,10 @@ services:
       - "127.0.0.1:3002:3001"
     volumes:
       - ./uptime-kuma:/app/data
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+    # Docker monitors: add Docker Host type TCP -> http://docker-socket-proxy:2375
+    networks:
+      - default
+      - docker-proxy
 
   beszel:
     image: henrygd/beszel:latest
@@ -45,7 +70,13 @@ services:
       KEY: ${BESZEL_KEY}
       TOKEN: ${BESZEL_TOKEN}
       HUB_URL: http://127.0.0.1:8090
+      DOCKER_HOST: tcp://127.0.0.1:2375
+    depends_on:
+      - docker-socket-proxy
     volumes:
       - ./beszel_socket:/beszel_socket
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - /data:/extra-filesystems/data:ro
+
+networks:
+  docker-proxy:
+    internal: true

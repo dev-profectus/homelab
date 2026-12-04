@@ -20,6 +20,7 @@
     - /root/.config/restic
     - /root/.config/rclone
     - /var/cache/restic
+    - "{{ backup_data_root }}/backups"
 
 - name: Deploy automated homelab backup script
   ansible.builtin.template:

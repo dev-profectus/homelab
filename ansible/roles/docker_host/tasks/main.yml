@@ -58,6 +58,15 @@
     groups: docker
     append: true
 
+- name: Ensure systemd-resolved drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: disable_resolved_stub_listener | bool
+
 - name: Free port 53 for AdGuard Home by disabling systemd-resolved stub listener
   ansible.builtin.copy:
     dest: /etc/systemd/resolved.conf.d/00-adguard.conf
@@ -70,6 +79,16 @@
   when: disable_resolved_stub_listener | bool
   notify: Restart systemd-resolved
 
+# With the stub disabled, the default /etc/resolv.conf (-> stub-resolv.conf, 127.0.0.53)
+# would point at nothing; use the real upstream servers managed by systemd-resolved.
+- name: Point /etc/resolv.conf at systemd-resolved upstream servers (not the stub)
+  ansible.builtin.file:
+    src: /run/systemd/resolve/resolv.conf
+    dest: /etc/resolv.conf
+    state: link
+    force: true
+  when: disable_resolved_stub_listener | bool
+
 - name: Ensure homelab data and appdata directory structure exists
   ansible.builtin.file:
     path: "{{ item }}"
@@ -78,6 +97,14 @@
     group: "{{ homelab_user }}"
     mode: "0755"
   loop: "{{ homelab_base_dirs }}"
+
+- name: Ensure backup staging directory is root-only (holds DB and vault dumps)
+  ansible.builtin.file:
+    path: "{{ backups_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
 
 - name: Deploy Caddy DNS-01 Dockerfile and Compose definitions
   ansible.builtin.template:

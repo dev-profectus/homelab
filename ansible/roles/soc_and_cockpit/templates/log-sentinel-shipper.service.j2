@@ -15,5 +15,6 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=true
 ProtectSystem=strict
-ReadOnlyPaths=/var/log {{ soc_data_root }}/appdata/caddy/logs {{ soc_data_root }}/appdata/adguard/work/data
+# '-' prefix: optional paths (Caddy/AdGuard logs may not exist yet) must not abort the unit.
+ReadOnlyPaths=/var/log -{{ soc_data_root }}/appdata/caddy/logs -{{ soc_data_root }}/appdata/adguard/work/data
 ReadWritePaths=/var/lib/log-sentinel-shipper

@@ -8,4 +8,5 @@ Wants=network-online.target
 Type=oneshot
 Nice=10
 IOSchedulingClass=idle
+UMask=0077
 ExecStart=/usr/local/sbin/homelab-backup.sh

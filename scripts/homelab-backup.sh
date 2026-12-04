@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Every dump/temp file must be root-only (0600) from the moment it is created.
+umask 077
 
 export RCLONE_CONFIG="/root/.config/rclone/rclone.conf"
 export RESTIC_REPOSITORY="rclone:cloud:Backups_Homelab/restic-repo"
@@ -11,12 +13,14 @@ RESTIC_OPTS=(
   -o "rclone.args=serve restic --stdio --drive-chunk-size 64M --tpslimit 2 --tpslimit-burst 2 --retries 10 --low-level-retries 20"
 )
 
-mkdir -p /data/backups
+install -d -m 0700 -o root -g root /data/backups
 if docker ps --format '{{.Names}}' | grep -qx 'nextcloud-db'; then
   docker exec nextcloud-db sh -c '
     DUMP_BIN=$(command -v mariadb-dump || command -v mysqldump)
-    ROOT_PW="${MARIADB_ROOT_PASSWORD:-${MYSQL_ROOT_PASSWORD:-}}"
-    "$DUMP_BIN" --single-transaction --quick -uroot -p"$ROOT_PW" --all-databases
+    # Password via environment (MYSQL_PWD), never in argv (visible in host ps).
+    MYSQL_PWD="${MARIADB_ROOT_PASSWORD:-${MYSQL_ROOT_PASSWORD:-}}"
+    export MYSQL_PWD
+    "$DUMP_BIN" --single-transaction --quick -uroot --all-databases
   ' | gzip -c > /data/backups/nextcloud-db.sql.gz.tmp
   mv /data/backups/nextcloud-db.sql.gz.tmp /data/backups/nextcloud-db.sql.gz
   chmod 600 /data/backups/nextcloud-db.sql.gz

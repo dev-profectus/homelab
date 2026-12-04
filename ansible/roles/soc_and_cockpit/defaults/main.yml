@@ -2,5 +2,9 @@
 soc_data_root: "/data"
 shipper_interval: "5min"
 collector_interval: "30s"
+# The Cockpit collector script is not shipped in this repository. Set to true only after
+# placing it at scripts/cockpit-collector.py; otherwise its units are kept absent.
+cockpit_collector_enabled: false
+cockpit_collector_src: "{{ playbook_dir }}/../scripts/cockpit-collector.py"
 siem_local_url: "http://127.0.0.1:8095/analyze"
 shipper_log_files: "/var/log/auth.log,/var/log/ufw.log,{{ soc_data_root }}/appdata/caddy/logs/access.json,{{ soc_data_root }}/appdata/adguard/work/data/querylog.json"

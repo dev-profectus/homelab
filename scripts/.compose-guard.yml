@@ -1,0 +1,6 @@
+# compose-guard policy for scripts/ (auto-discovered when scanning this directory).
+ignore_services:
+  # The read-only socket proxy is the only service allowed to mount the Docker socket;
+  # consumers (Uptime Kuma, Beszel agent) talk to it instead of the raw socket.
+  docker-socket-proxy:
+    - CG005

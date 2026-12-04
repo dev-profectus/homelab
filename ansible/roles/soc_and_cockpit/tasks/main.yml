@@ -26,7 +26,7 @@
     mode: "0600"
     force: false
 
-- name: Deploy systemd units for Mini-SOC shipper and Cockpit collector
+- name: Deploy systemd units for Mini-SOC shipper
   ansible.builtin.template:
     src: "{{ item }}.j2"
     dest: "/etc/systemd/system/{{ item }}"
@@ -34,16 +34,65 @@
   loop:
     - log-sentinel-shipper.service
     - log-sentinel-shipper.timer
-    - cockpit-collector.service
-    - cockpit-collector.timer
   notify: Reload systemd daemon
 
-- name: Enable Mini-SOC and Cockpit systemd timers
+- name: Enable Mini-SOC shipper timer
   ansible.builtin.systemd:
-    name: "{{ item }}"
+    name: log-sentinel-shipper.timer
     enabled: true
     state: started
     daemon_reload: true
+
+# --- Cockpit collector: deployed only when its script is provided (fail fast if missing) ---
+- name: Install Cockpit collector script
+  ansible.builtin.copy:
+    src: "{{ cockpit_collector_src }}"
+    dest: /usr/local/sbin/cockpit-collector.py
+    owner: root
+    group: root
+    mode: "0750"
+  when: cockpit_collector_enabled | bool
+
+- name: Deploy Cockpit collector systemd units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
   loop:
-    - log-sentinel-shipper.timer
+    - cockpit-collector.service
     - cockpit-collector.timer
+  notify: Reload systemd daemon
+  when: cockpit_collector_enabled | bool
+
+- name: Enable Cockpit collector timer
+  ansible.builtin.systemd:
+    name: cockpit-collector.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: cockpit_collector_enabled | bool
+
+- name: Check for a previously deployed (broken) Cockpit collector timer
+  ansible.builtin.stat:
+    path: /etc/systemd/system/cockpit-collector.timer
+  register: cockpit_timer_unit
+  when: not (cockpit_collector_enabled | bool)
+
+- name: Stop and disable Cockpit collector timer when disabled
+  ansible.builtin.systemd:
+    name: cockpit-collector.timer
+    enabled: false
+    state: stopped
+  when:
+    - not (cockpit_collector_enabled | bool)
+    - cockpit_timer_unit.stat.exists | default(false)
+
+- name: Remove Cockpit collector units when disabled
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}"
+    state: absent
+  loop:
+    - cockpit-collector.service
+    - cockpit-collector.timer
+  notify: Reload systemd daemon
+  when: not (cockpit_collector_enabled | bool)
