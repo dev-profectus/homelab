@@ -1,6 +1,6 @@
 services:
   homelab-cockpit:
-    image: ghcr.io/dev-profectus/homelab-cockpit:1.0.0
+    image: ghcr.io/dev-profectus/homelab-cockpit:1.1.0
     container_name: homelab-cockpit
     restart: unless-stopped
     network_mode: bridge

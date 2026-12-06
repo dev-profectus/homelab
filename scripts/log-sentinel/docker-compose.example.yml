@@ -1,6 +1,6 @@
 services:
   log-sentinel:
-    image: ghcr.io/dev-profectus/log-sentinel:1.0.0
+    image: ghcr.io/dev-profectus/log-sentinel:1.1.0
     container_name: log-sentinel
     restart: unless-stopped
     network_mode: bridge
