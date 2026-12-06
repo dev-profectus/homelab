@@ -36,7 +36,7 @@ services:
       - docker-proxy
 
   beszel:
-    image: henrygd/beszel:latest
+    image: henrygd/beszel:0.21.2
     container_name: beszel
     restart: unless-stopped
     ports:
@@ -46,7 +46,7 @@ services:
       - ./beszel_socket:/beszel_socket
 
   beszel-agent:
-    image: henrygd/beszel-agent:latest
+    image: henrygd/beszel-agent:0.21.2
     container_name: beszel-agent
     restart: unless-stopped
     network_mode: host
