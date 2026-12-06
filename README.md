@@ -166,6 +166,7 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 
 * **Zero WAN Attack Surface:** Instead of exposing ports `80`/`443`/`22` or a public VPN endpoint, all external access traverses WireGuard (Tailscale) with Split DNS while public DuckDNS records stay pinned to `127.0.0.1`.
 * **Docker vs. UFW Monitoring Gotcha:** When `uptime-kuma` runs inside a Docker bridge network and probes internal Caddy HTTPS endpoints, `ufw` drops packets from `172.16.0.0/12` to host port `443` unless explicitly allowed.
+* **Docker Port Publishing Bypasses UFW:** Ports published as `"9000:9000"` are inserted by Docker into the `nat`/`DOCKER` chains *before* `ufw`'s filter rules, so a `ufw allow from <trusted-ip> to any port 9000` rule does **not** restrict them. Services that sit behind Caddy must publish on loopback only (`"127.0.0.1:9000:9000"`) and rely on Caddy's `remote_ip` allowlist; anything that genuinely needs LAN exposure needs explicit `DOCKER-USER` chain rules.
 * **Container `.env` Rotation Pitfall:** Running `docker restart` does **not** reload updated `.env` values in Docker Compose — token rotation always requires `docker compose up -d --force-recreate`.
 * **DevSecOps Self-Audit:** Every push runs **6 automated checks** (`Gitleaks`, `Bandit`, `ShellCheck`, `Trivy`, `Ansible Syntax Check`, and my own [`compose-guard`](https://github.com/dev-profectus/compose-guard) container image) with `contents: read` least privilege.
 
@@ -175,7 +176,7 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 
 * **Zero Exposed WAN Ports:** No IPv4/IPv6 port forwarding, DMZ, UPnP, WPS, or WAN ICMP ping enabled on the router.
 * **Network Segmentation:** Dedicated Wi-Fi 7 MLO SSID (WPA3), isolated Guest Wi-Fi subnet, and strict Nebula firewall rules allowing friends only TCP `25565` (Minecraft).
-* **SSH, Proxy & Host Firewall:** OpenSSH hardened to **Ed25519 keys only** (`PasswordAuthentication no`, `PermitRootLogin no`). `ufw` restricts SSH and Portainer strictly to trusted static IPs and Tailscale CIDR, restricts Caddy (`80/443`) to LAN/Tailscale, and binds local AI proxy ports strictly to `docker0`. Portainer's HTTPS route enforces an additional `remote_ip` allowlist in Caddy.
+* **SSH, Proxy & Host Firewall:** OpenSSH hardened to **Ed25519 keys only** (`PasswordAuthentication no`, `PermitRootLogin no`). `ufw` restricts SSH strictly to trusted static IPs and Tailscale CIDR, restricts Caddy (`80/443`) to LAN/Tailscale, and binds local AI proxy ports strictly to `docker0`. Because Docker-published ports bypass `ufw` (see Threat Model), admin UIs such as Portainer are meant to be reached only through Caddy, whose HTTPS route enforces a `remote_ip` allowlist.
 * **Endpoint Security:** Workstation SMB shares enforce **SMB3 encryption** (`EncryptData = True`) on Private network profiles only with dedicated hidden local credentials.
 * **Identity & Hardware MFA:** Critical control-plane accounts (password vault, DNS/proxy admin, code forge, and VPN identity provider) are decoupled from consumer Big-Tech SSO and protected with redundant physical **FIDO2 hardware security keys** alongside open-source E2EE TOTP.
 
