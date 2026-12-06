@@ -110,6 +110,11 @@
     - { regexp: '^\s*smb encrypt\s*=', line: '   smb encrypt = desired' }
     - { regexp: '^\s*map to guest\s*=', line: '   map to guest = never' }
     - { regexp: '^\s*usershare allow guests\s*=', line: '   usershare allow guests = no' }
+    # Headless NAS: drop the implicit [printers]/[print$] shares and the CUPS lookup.
+    - { regexp: '^\s*load printers\s*=', line: '   load printers = no' }
+    - { regexp: '^\s*printing\s*=', line: '   printing = bsd' }
+    - { regexp: '^\s*printcap name\s*=', line: '   printcap name = /dev/null' }
+    - { regexp: '^\s*disable spoolss\s*=', line: '   disable spoolss = yes' }
   notify: Reload smbd
 
 - name: Deploy laptop battery charge threshold systemd unit
