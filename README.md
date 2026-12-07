@@ -40,6 +40,7 @@ flowchart TB
             SOC["log-sentinel Mini-SIEM + Shipper<br/>4-Source Rules (SSH/UFW/Caddy/AdGuard)"]
             CP["Homelab Cockpit (FastAPI + React)<br/>Zero docker.sock | Authenticated WoL"]
             VW["Vaultwarden (Argon2id + FIDO2)<br/>Self-Hosted Password Vault"]
+            FEES["btc-fee-light (FastAPI)<br/>Bitcoin Fee Traffic Light + Alerts"]
             Core["Nextcloud + MariaDB | Jellyfin<br/>Minecraft (Nebula Mesh) | Bots | Portainer"]
             SMB["Samba NAS"]
             BK["Restic + Rclone<br/>Daily 03:00 Encrypted Backup"]
@@ -67,6 +68,7 @@ flowchart TB
     CD --> SOC
     CD --> CP
     CD --> VW
+    CD --> FEES
     SOC -->|"HIGH/CRITICAL + AI Triage"| TG
     MON -->|"Real-Time Alerts"| TG
 ```
