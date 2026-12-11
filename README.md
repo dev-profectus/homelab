@@ -4,7 +4,7 @@
 
 [![Security CI](https://github.com/dev-profectus/homelab/actions/workflows/security.yml/badge.svg)](https://github.com/dev-profectus/homelab/actions/workflows/security.yml)
 [![OS](https://img.shields.io/badge/Ubuntu-26.04_LTS-E95420?style=flat-square&logo=ubuntu&logoColor=white)](https://ubuntu.com/)
-[![Docker](https://img.shields.io/badge/Docker-18_Containers-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
+[![Docker](https://img.shields.io/badge/Docker-19_Containers-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
 [![Ansible](https://img.shields.io/badge/IaC-Ansible_5_Roles-EE0000?style=flat-square&logo=ansible&logoColor=white)](ansible/README.md)
 [![Caddy](https://img.shields.io/badge/TLS-Caddy_DNS--01_HTTPS-1F88C0?style=flat-square&logo=caddy&logoColor=white)](https://caddyserver.com/)
 [![Tailscale](https://img.shields.io/badge/VPN-Tailscale_WireGuard-4B32C3?style=flat-square&logo=tailscale&logoColor=white)](https://tailscale.com/)
@@ -79,12 +79,12 @@ flowchart TB
 
 | Node | Hardware | Role |
 | :--- | :--- | :--- |
-| **Server (24/7)** | Intel i7-8750H (6C/12T), 16 GB RAM, 256 GB SSD (OS) + 1 TB HDD (Data) | Core services, Docker host (18 containers), NAS, DNS, Reverse Proxy, VPN |
+| **Server (24/7)** | Intel i7-8750H (6C/12T), 16 GB RAM, 256 GB SSD (OS) + 1 TB HDD (Data) | Core services, Docker host (19 containers), NAS, DNS, Reverse Proxy, VPN |
 | **GPU Workstation** | AMD Ryzen 5 5600X, 32 GB RAM, NVIDIA RTX 3080 (10 GB VRAM) | Development workstation + on-demand LLM inference |
 | **Mobile & Remote** | Ryzen 7 5800H Laptop, Flagship Phone (Wi-Fi 7 MLO), Tablet | Remote HTTPS PWAs & native apps via Tailscale Split DNS + SMB |
 
 * **Battery Protection & Built-In UPS:** A custom `systemd` unit pins `/sys/class/power_supply/BAT0/charge_control_end_threshold` to **60%** on every boot (bypassing the battery in AC idle at ~58%). Combined with Beszel's `< 40%` battery alert, the laptop battery doubles as a free **power-outage UPS** with Telegram alerting.
-* **Disk & Thermal Monitoring:** `smartmontools` (`smartd`) + Beszel (`hwmon`) track SMART health and temperatures continuously; CPU idles around **46 °C** with ~5 GB / 14 GB RAM used across 18 containers.
+* **Disk & Thermal Monitoring:** `smartmontools` (`smartd`) + Beszel (`hwmon`) track SMART health and temperatures continuously; CPU idles around **46 °C** with ~5 GB / 14 GB RAM used across 19 containers.
 
 ---
 
@@ -168,7 +168,7 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 
 * **Zero WAN Attack Surface:** Instead of exposing ports `80`/`443`/`22` or a public VPN endpoint, all external access traverses WireGuard (Tailscale) with Split DNS while public DuckDNS records stay pinned to `127.0.0.1`.
 * **Docker vs. UFW Monitoring Gotcha:** When `uptime-kuma` runs inside a Docker bridge network and probes internal Caddy HTTPS endpoints, `ufw` drops packets from `172.16.0.0/12` to host port `443` unless explicitly allowed.
-* **Docker Port Publishing Bypasses UFW:** Ports published as `"9000:9000"` are inserted by Docker into the `nat`/`DOCKER` chains *before* `ufw`'s filter rules, so a `ufw allow from <trusted-ip> to any port 9000` rule does **not** restrict them. Services that sit behind Caddy must publish on loopback only (`"127.0.0.1:9000:9000"`) and rely on Caddy's `remote_ip` allowlist; anything that genuinely needs LAN exposure needs explicit `DOCKER-USER` chain rules.
+* **Docker Port Publishing Bypasses UFW:** Ports published as `"9000:9000"` are inserted by Docker into the `nat`/`DOCKER` chains *before* `ufw`'s filter rules, so a `ufw allow from <trusted-ip> to any port 9000` rule does **not** restrict them. Services that sit behind Caddy must publish on loopback only (`"127.0.0.1:9000:9000"`) and rely on Caddy's `remote_ip` allowlist; anything that genuinely needs LAN exposure needs explicit `DOCKER-USER` chain rules ([loopback binding guide](docs/loopback-binding.md), verified with `ss -tlnp`).
 * **Container `.env` Rotation Pitfall:** Running `docker restart` does **not** reload updated `.env` values in Docker Compose — token rotation always requires `docker compose up -d --force-recreate`.
 * **DevSecOps Self-Audit:** Every push runs **6 automated checks** (`Gitleaks`, `Bandit`, `ShellCheck`, `Trivy`, `Ansible Syntax Check`, and my own [`compose-guard`](https://github.com/dev-profectus/compose-guard) container image) with `contents: read` least privilege.
 
@@ -176,9 +176,10 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 
 ## Security & Network Hardening
 
+* **Loopback-Only Container Ports:** Every container behind Caddy (Portainer, Open WebUI, observability and internal dashboards) publishes on `127.0.0.1:<port>` only, because Docker's `nat`/`DOCKER-USER` rules bypass `ufw` on the LAN ([guide](docs/loopback-binding.md)).
 * **Zero Exposed WAN Ports:** No IPv4/IPv6 port forwarding, DMZ, UPnP, WPS, or WAN ICMP ping enabled on the router.
 * **Network Segmentation:** Dedicated Wi-Fi 7 MLO SSID (WPA3), isolated Guest Wi-Fi subnet, and strict Nebula firewall rules allowing friends only TCP `25565` (Minecraft).
-* **SSH, Proxy & Host Firewall:** OpenSSH hardened to **Ed25519 keys only** (`PasswordAuthentication no`, `PermitRootLogin no`). `ufw` restricts SSH strictly to trusted static IPs and Tailscale CIDR, restricts Caddy (`80/443`) to LAN/Tailscale, and binds local AI proxy ports strictly to `docker0`. Because Docker-published ports bypass `ufw` (see Threat Model), admin UIs such as Portainer are meant to be reached only through Caddy, whose HTTPS route enforces a `remote_ip` allowlist.
+* **SSH, Proxy & Host Firewall:** OpenSSH hardened to **hardware-backed FIDO2 keys** (resident `ed25519-sk` with `verify-required` on a daily + separately stored backup token, legacy on-disk keys removed — [guide](docs/ssh-fido2-hardening.md)) with `PasswordAuthentication no` and `PermitRootLogin no`. `ufw` restricts SSH strictly to trusted static IPs and Tailscale CIDR, restricts Caddy (`80/443`) to LAN/Tailscale, and binds local AI proxy ports strictly to `docker0`. Because Docker-published ports bypass `ufw` (see Threat Model), admin UIs such as Portainer are meant to be reached only through Caddy, whose HTTPS route enforces a `remote_ip` allowlist.
 * **Container Log Rotation ([`daemon.json`](scripts/docker/daemon.json)):** The Docker daemon defaults to the `json-file` driver with `max-size: 10m` and `max-file: 3` (≤ 30 MB per container), so a chatty or compromised container cannot fill the OS SSD. Copy it to `/etc/docker/daemon.json` (or let the `docker_host` role template it) and `systemctl restart docker`; the limits only apply to containers created afterwards, so recreate existing stacks with `docker compose up -d --force-recreate`.
 * **Endpoint Security:** Workstation SMB shares enforce **SMB3 encryption** (`EncryptData = True`) on Private network profiles only with dedicated hidden local credentials.
 * **Identity & Hardware MFA:** Critical control-plane accounts (password vault, DNS/proxy admin, code forge, and VPN identity provider) are decoupled from consumer Big-Tech SSO and protected with redundant physical **FIDO2 hardware security keys** alongside open-source E2EE TOTP.
