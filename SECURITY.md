@@ -15,3 +15,14 @@ Templates and roles in this repository assume the following permissions for anyt
 | Shipper / collector configs under `/etc` | `0600` root | Mounted or read only by root-owned `systemd` units. |
 
 Quick audit: `find /data -type f -perm /o+rwx -name '*.key'` should return nothing.
+
+## Docker Socket Exception (read-only proxy)
+
+No container mounts `/var/run/docker.sock` except **`docker-socket-proxy`** ([`monitoring` compose](scripts/monitoring/docker-compose.example.yml), mirrored in the `docker_host` Ansible role). It is the single accepted exception:
+
+- Image pinned to `tecnativa/docker-socket-proxy:0.3.0`, socket mounted `:ro`, `mem_limit: 64m`, `no-new-privileges:true`.
+- API allowlist: `CONTAINERS=1`, `INFO=1`, `POST=0` (only `GET` on containers/info plus `/version` and `/_ping`; no exec, create, start/stop or delete).
+- Exposure: internal `docker-proxy` network for Uptime Kuma (`http://docker-socket-proxy:2375`) and `127.0.0.1:2375` for the host-network Beszel agent (`DOCKER_HOST=tcp://127.0.0.1:2375`). Never publish `2375` on a LAN interface.
+- `compose-guard` `CG005` is suppressed **only for this service** in [`scripts/.compose-guard.yml`](scripts/.compose-guard.yml); any other service mounting the socket still fails CI.
+
+`:ro` on the socket does not make the Docker API read-only by itself — the proxy's allowlist does. Treat any new consumer as a review item.
