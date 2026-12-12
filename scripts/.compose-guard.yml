@@ -4,3 +4,7 @@ ignore_services:
   # consumers (Uptime Kuma, Beszel agent) talk to it instead of the raw socket.
   docker-socket-proxy:
     - CG005
+  # Beszel hub keeps cap_drop: [ALL] and adds only DAC_OVERRIDE so PocketBase/SQLite
+  # can write to the bind-mounted /beszel_data directory.
+  beszel:
+    - CG003

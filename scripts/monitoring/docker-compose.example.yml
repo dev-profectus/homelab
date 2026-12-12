@@ -34,8 +34,7 @@ services:
     container_name: uptime-kuma
     restart: unless-stopped
     mem_limit: 512m
-    # Headroom for Chromium-based "real browser" monitors.
-    pids_limit: 512
+    pids_limit: 128
     # The entrypoint chowns /app/data and drops to the 'node' user via setpriv.
     cap_drop:
       - ALL
@@ -58,10 +57,13 @@ services:
     image: henrygd/beszel:0.21.2
     container_name: beszel
     restart: unless-stopped
-    mem_limit: 256m
+    mem_limit: 128m
     pids_limit: 128
+    # PocketBase/SQLite writes to the bind-mounted /beszel_data directory require DAC_OVERRIDE.
     cap_drop:
       - ALL
+    cap_add:
+      - DAC_OVERRIDE
     security_opt:
       - no-new-privileges:true
     ports:
@@ -76,7 +78,7 @@ services:
     restart: unless-stopped
     network_mode: host
     mem_limit: 128m
-    pids_limit: 64
+    pids_limit: 128
     cap_drop:
       - ALL
     security_opt:

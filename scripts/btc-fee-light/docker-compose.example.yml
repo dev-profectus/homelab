@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     read_only: true
     mem_limit: 128m
-    pids_limit: 64
+    pids_limit: 128
     cap_drop:
       - ALL
     security_opt:
