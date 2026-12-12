@@ -152,6 +152,7 @@ Implemented in [`scripts/homelab-backup.sh`](scripts/homelab-backup.sh) and trig
 2. Uses **Restic + Rclone** (dedicated OAuth Client ID, `--pack-size 64`, `--tpslimit 2`) to upload deduplicated, **client-side AES-256 encrypted** snapshots.
 3. Covers application data, Docker named volumes, Samba shares, and critical `/etc` configs with automated retention (`14 daily / 4 weekly / 6 monthly`) and integrity checks (`restic check`).
 4. Sends a **Push Heartbeat** to Uptime Kuma strictly on success (`set -euo pipefail`); any missed or failed night triggers an immediate Telegram alert.
+5. **Verified Disaster-Recovery Drill ([`docs/restic-dr-drill.md`](docs/restic-dr-drill.md)):** Reproducible restore runbook to list recent snapshots (`restic snapshots --latest 5`), confirm `nextcloud-db.sql.gz` and `vaultwarden-db.sqlite3` inside `latest`, restore a file into a root-only `/tmp/restic-drill` staging path, verify integrity via `sha256sum` / `diff -q`, and remove `/tmp/restic-drill`.
 
 ---
 
