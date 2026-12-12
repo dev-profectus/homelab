@@ -1,0 +1,23 @@
+services:
+  btc-fee-light:
+    image: ghcr.io/dev-profectus/btc-fee-light:1.2.0
+    container_name: btc-fee-light
+    restart: unless-stopped
+    read_only: true
+    mem_limit: 128m
+    pids_limit: 64
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:8099:8000"
+    environment:
+      - FEE_LIGHT_MODE=live
+      - GREEN_MAX_EUR=0.50
+      - YELLOW_MAX_EUR=2.00
+    healthcheck:
+      test: ["CMD", "python", "-c", "import http.client; c=http.client.HTTPConnection('127.0.0.1',8000,timeout=3); c.request('GET','/api/health'); raise SystemExit(0 if c.getresponse().status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

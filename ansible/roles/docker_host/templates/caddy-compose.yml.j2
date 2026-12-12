@@ -7,6 +7,12 @@ services:
     container_name: caddy
     restart: unless-stopped
     network_mode: host
+    pids_limit: 256
+    # Binds :80/:443 on the host network; every other capability is dropped.
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
     env_file:
       - .env
     volumes:

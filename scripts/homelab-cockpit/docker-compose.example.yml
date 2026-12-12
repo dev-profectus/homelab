@@ -1,6 +1,6 @@
 services:
   homelab-cockpit:
-    image: ghcr.io/dev-profectus/homelab-cockpit:1.1.0
+    image: ghcr.io/dev-profectus/homelab-cockpit:1.2.0
     container_name: homelab-cockpit
     restart: unless-stopped
     network_mode: bridge
@@ -19,6 +19,7 @@ services:
     security_opt:
       - no-new-privileges:true
     mem_limit: 256m
+    pids_limit: 128
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
       interval: 30s
