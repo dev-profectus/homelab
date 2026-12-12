@@ -97,8 +97,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      # compose-guard 1.2.0 adds CG018 (pids_limit), CG019 (sysctls) and CG020 (cap_drop ALL).
       - name: Run compose-guard on Compose templates
         run: |
           docker run --rm -v "${{ github.workspace }}/scripts:/scan:ro" \
-            ghcr.io/dev-profectus/compose-guard:1.1.0 \
+            ghcr.io/dev-profectus/compose-guard:1.2.0 \
             /scan --ignore CG002 --fail-on high
