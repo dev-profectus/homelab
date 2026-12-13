@@ -3,6 +3,12 @@ services:
     image: vaultwarden/server:1.37.5
     container_name: vaultwarden
     restart: unless-stopped
+    cpus: 1.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     ports:
       - "127.0.0.1:8098:8080"
     volumes:

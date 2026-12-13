@@ -11,6 +11,12 @@ services:
       dockerfile: Dockerfile
     container_name: caddy
     restart: unless-stopped
+    cpus: 2.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     network_mode: host
     read_only: true
     tmpfs:
