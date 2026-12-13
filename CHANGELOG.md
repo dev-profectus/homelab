@@ -2,6 +2,22 @@
 
 All notable changes to this homelab IaC and template repository are documented here.
 
+## [1.3.0] - 2026-12-13
+
+### Changed
+- Service images bumped to the v1.3.0 releases: `log-sentinel:1.3.0` (LS009 web exploit payloads, LS010 HTTP 5xx bursts), `homelab-cockpit:1.3.0` (health alerts banner, auto-refresh selector) and `btc-fee-light:1.3.0` (`GET /api/v1/history`).
+- Security CI dogfoods `ghcr.io/dev-profectus/compose-guard:1.3.0` (23 rules, `CG001–CG023`).
+- README synced with the v1.3.0 releases.
+
+### Security
+- **CG021 — CPU limits:** every Compose template (`scripts/` and the `docker_host` Ansible templates) now sets `cpus` (0.25–2.0). Docker refuses a value above the host's CPU count, so lower it on very small hosts.
+- **CG023 — Log rotation:** `json-file` with `max-size: 10m` and `max-file: 3` per service, on top of the daemon-wide default.
+- `btc-fee-light`, `homelab-cockpit`, `log-sentinel` and `vaultwarden` templates score 100/100. Caddy (no healthcheck) and the monitoring stack (no healthchecks, writable root filesystems) keep their earlier `CG009`/`CG012` findings.
+
+### Upgrade notes
+- Recreate existing stacks (`docker compose up -d --force-recreate`) so the limits apply.
+- The cockpit collector is not shipped here: if you deployed one, replace it with the `homelab-cockpit` v1.3.0 `collector/cockpit-collector.py`, which reports the backup time as ISO-8601.
+
 ## [1.2.0] - 2026-12-12
 
 ### Added
