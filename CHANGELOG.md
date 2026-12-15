@@ -2,6 +2,17 @@
 
 All notable changes to this homelab IaC and template repository are documented here.
 
+## [1.4.0] - 2026-12-15
+
+### Changed
+- Service images bumped to the v1.4.0 releases: `log-sentinel:1.4.0` (LS011, HTML report, OpenSSH 9.8+, per-rule metrics), `homelab-cockpit:1.4.0` (sorting, Copy MD, compact view, shortcuts help) and `btc-fee-light:1.4.0` (`GET /api/v1/badge.svg`).
+- Security CI dogfoods `ghcr.io/dev-profectus/compose-guard:1.4.0` (25 rules, `CG001–CG025`).
+- README synced with the v1.4.0 releases across all self-built components.
+
+### Security
+- **CG025 — `tmpfs` mount flags:** every `tmpfs` mount across `scripts/` (`caddy`, `homelab-cockpit`, `log-sentinel`, `vaultwarden`) and the Ansible `caddy-compose.yml.j2` template now explicitly declares `/tmp:noexec,nosuid`.
+- `btc-fee-light`, `homelab-cockpit`, `log-sentinel` and `vaultwarden` templates all score **100/100** on `compose-guard` 1.4.0; zero `CG024` or `CG025` findings across the repository.
+
 ## [1.3.0] - 2026-12-13
 
 ### Changed

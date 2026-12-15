@@ -37,10 +37,10 @@ flowchart TB
             OW["Open WebUI + Ollama (CPU)"]
             WOL["Custom Python WoL Proxy"]
             MON["Uptime Kuma v2 + Beszel<br/>Unix Socket Metrics & TLS/Backup Checks<br/>via read-only docker-socket-proxy"]
-            SOC["log-sentinel Mini-SIEM + Shipper<br/>LS001–LS010 (SSH/UFW/Caddy/AdGuard) + SARIF"]
-            CP["Homelab Cockpit (FastAPI + React)<br/>Zero docker.sock | Authenticated WoL<br/>Container Search, Filters & Shortcuts"]
+            SOC["log-sentinel Mini-SIEM + Shipper<br/>LS001–LS011 (SSH/UFW/Caddy/AdGuard) + SARIF &amp; HTML"]
+            CP["Homelab Cockpit (FastAPI + React)<br/>Zero docker.sock | Authenticated WoL<br/>Sorting, Compact View &amp; Shortcuts"]
             VW["Vaultwarden (Argon2id + FIDO2)<br/>Self-Hosted Password Vault"]
-            FEES["btc-fee-light (FastAPI)<br/>Bitcoin Fee Traffic Light + Alerts<br/>P2WPKH / P2TR / P2SH Calculator"]
+            FEES["btc-fee-light (FastAPI)<br/>Bitcoin Fee Traffic Light + SVG Badge<br/>P2WPKH / P2TR / P2SH Calculator"]
             Core["Nextcloud + MariaDB | Jellyfin<br/>Minecraft (Nebula Mesh) | Bots | Portainer"]
             SMB["Samba NAS"]
             BK["Restic + Rclone<br/>Daily 03:00 Encrypted Backup"]
@@ -94,25 +94,25 @@ flowchart TB
 | :--- | :--- | :--- |
 | **Reverse Proxy & TLS** | Caddy (`caddy-dns/duckdns`) | Internal HTTP/2 & HTTP/3 wildcard HTTPS via Let's Encrypt DNS-01 (zero WAN ports) |
 | **Observability & Alerts** | Uptime Kuma v2 + Beszel | Service/TLS monitoring, backup heartbeats, CPU/RAM/thermal/battery metrics & Telegram alerts |
-| **Mini-SOC & SIEM** | [log-sentinel](https://github.com/dev-profectus/log-sentinel) + Shipper | Hardened FastAPI Mini-SIEM (LS001–LS010, MITRE/NIS2: sensitive-path probing, DNS tunneling, web exploit payloads, 5xx bursts, SARIF 2.1.0 export) with incremental 5-min host shipper, local Ollama triage & Telegram alerts |
+| **Mini-SOC & SIEM** | [log-sentinel](https://github.com/dev-profectus/log-sentinel) + Shipper | Hardened FastAPI Mini-SIEM (LS001–LS011, MITRE/NIS2: sensitive-path probing, DNS tunneling, web exploit payloads, 5xx bursts, OpenSSH 9.8+, SARIF 2.1.0 & HTML reports, per-rule metrics) with incremental 5-min host shipper, local Ollama triage & Telegram alerts |
 | **Network & DNS** | AdGuard Home | Network-wide ad/tracker blocking (IPv4 + IPv6 Link-Local DNS, Quad9 DoH) & local DNS rewrites |
 | **Remote Access** | Tailscale + Nebula | Private WireGuard Subnet Router + Split DNS (personal devices) & isolated Nebula mesh (Minecraft) |
 | **Local AI** | Open WebUI + Ollama | Unified PWA chat UI backed by both 24/7 CPU models and on-demand RTX 3080 models |
 | **Private Cloud & Media** | Nextcloud + MariaDB, Jellyfin | Self-hosted file sync and media server behind Caddy HTTPS |
 | **Storage** | Samba (SMB) | Structured LAN/Tailscale NAS accessible natively on Windows & Android |
-| **Control Panel** | [`homelab-cockpit`](https://github.com/dev-profectus/homelab-cockpit) | Full-stack FastAPI + React/TypeScript cockpit (zero `docker.sock`, SMART, Restic, AdGuard, GPU WoL, container search/status filters, `R` `/` `E` keyboard shortcuts) |
+| **Control Panel** | [`homelab-cockpit`](https://github.com/dev-profectus/homelab-cockpit) | Full-stack FastAPI + React/TypeScript cockpit (zero `docker.sock`, SMART, Restic, AdGuard, GPU WoL, container search/filters/sorting, compact view, Copy MD & shortcuts help) |
 | **Password Vault** | Vaultwarden (Bitwarden) | Self-hosted Argon2id + 2FA/FIDO2 password vault (`SIGNUPS_ALLOWED=false`, `/admin` disabled, SQLite online backup) |
 | **Bitcoin Fee Monitor** | [`btc-fee-light`](https://github.com/dev-profectus/btc-fee-light) | Zero-jargon Bitcoin mempool fee traffic light in EUR/USD/sats (15-block trend, Native SegWit / Taproot (P2TR) / Nested SegWit consolidation, `/api/v1/estimate`, Telegram alerts, 100/100 `compose-guard`) |
 | **Management & Bots** | Portainer + Docker Compose | Stack orchestration plus 2 custom automation bots |
 
-### Self-Built Components (v1.3.0)
+### Self-Built Components (v1.4.0)
 
-| Project | Image | v1.3.0 Highlights |
+| Project | Image | v1.4.0 Highlights |
 | :--- | :--- | :--- |
-| [`compose-guard`](https://github.com/dev-profectus/compose-guard) | `ghcr.io/dev-profectus/compose-guard:1.3.0` | 23 CIS/CWE rules (`CG001–CG023`): new CPU limit (CG021), privileged `group_add` (CG022) and log rotation (CG023) checks |
-| [`log-sentinel`](https://github.com/dev-profectus/log-sentinel) | `ghcr.io/dev-profectus/log-sentinel:1.3.0` | 10 deterministic rules (`LS001–LS010`): web exploit payloads in URLs (LS009) and HTTP 5xx bursts per virtual host (LS010) |
-| [`homelab-cockpit`](https://github.com/dev-profectus/homelab-cockpit) | `ghcr.io/dev-profectus/homelab-cockpit:1.3.0` | Health alerts banner (SMART, disk, RAM, Restic, containers) and `15s` / `30s` / `60s` / `Paused` auto-refresh |
-| [`btc-fee-light`](https://github.com/dev-profectus/btc-fee-light) | `ghcr.io/dev-profectus/btc-fee-light:1.3.0` | `GET /api/v1/history` with min / average / max fee statistics, shown under the trend chart |
+| [`compose-guard`](https://github.com/dev-profectus/compose-guard) | `ghcr.io/dev-profectus/compose-guard:1.4.0` | 25 CIS/CWE rules (`CG001–CG025`): host credential mounts (CG024), `tmpfs` `noexec,nosuid` (CG025), `--format html` report and `--summary` CI output |
+| [`log-sentinel`](https://github.com/dev-profectus/log-sentinel) | `ghcr.io/dev-profectus/log-sentinel:1.4.0` | 11 deterministic rules (`LS001–LS011`): OpenSSH 9.8+ parser support, self-contained HTML report and per-rule Prometheus metrics |
+| [`homelab-cockpit`](https://github.com/dev-profectus/homelab-cockpit) | `ghcr.io/dev-profectus/homelab-cockpit:1.4.0` | Container sorting, Copy Markdown summary, compact view toggle and keyboard shortcuts help modal |
+| [`btc-fee-light`](https://github.com/dev-profectus/btc-fee-light) | `ghcr.io/dev-profectus/btc-fee-light:1.4.0` | Embeddable Shields-style SVG traffic-light badge (`GET /api/v1/badge.svg`) and `compose-guard` 1.4.0 `100/100` template |
 
 ---
 
@@ -140,8 +140,8 @@ flowchart TB
 * **Observability & Automated Alerting ([`Compose`](scripts/monitoring/docker-compose.example.yml)):**
   * **Beszel + Agent** communicate over a local **Unix socket** (zero extra TCP ports exposed), tracking CPU, RAM, `/`, `/data`, thermals, containers, and battery/UPS status.
   * **Uptime Kuma v2** (bound to `127.0.0.1`) monitors all HTTPS endpoints, TLS certificate expiry, and daily backup heartbeats — firing instant alerts to a private **Telegram** bot.
-* **Process & Capability Limits:** Every Compose template sets `pids_limit` (fork-bomb protection) and `cap_drop: [ALL]`, re-adding only `NET_BIND_SERVICE` for Caddy and `CHOWN`/`SETUID`/`SETGID` for Uptime Kuma's privilege-dropping entrypoint — zero `CG018`–`CG020` findings on `compose-guard` 1.3.0.
-* **CPU Limits & Log Rotation:** Every Compose template sets `cpus` and `json-file` rotation (3 × 10 MB). `compose-guard` 1.3.0 still reports missing healthchecks (Caddy, monitoring) and writable root filesystems (monitoring) as `MEDIUM`/`LOW` findings.
+* **Process, Capability & `tmpfs` Hardening:** Every Compose template sets `pids_limit` (fork-bomb protection), `cap_drop: [ALL]` (re-adding only `NET_BIND_SERVICE` for Caddy and `CHOWN`/`SETUID`/`SETGID` for Uptime Kuma's privilege-dropping entrypoint), and explicit `noexec,nosuid` flags on every `tmpfs` mount — zero `CG018`–`CG025` findings on `compose-guard` 1.4.0.
+* **CPU Limits & Log Rotation:** Every Compose template sets `cpus` and `json-file` rotation (3 × 10 MB). `compose-guard` 1.4.0 still reports missing healthchecks (Caddy, monitoring) and writable root filesystems (monitoring) as `MEDIUM`/`LOW` findings.
 
 ---
 
@@ -171,7 +171,7 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 
 ## Highlight 5: Self-Hosted Mini-SOC (`log-sentinel` + Incremental Shipper)
 
-* **Hardened SIEM Container ([`Compose`](scripts/log-sentinel/docker-compose.example.yml)):** Runs [`ghcr.io/dev-profectus/log-sentinel:1.3.0`](https://github.com/dev-profectus/log-sentinel) bound strictly to `127.0.0.1:8095` behind a Caddy `remote_ip` allowlist (`read_only: true`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit: 256m`, `pids_limit: 128` — **100/100** on `compose-guard` 1.3.0), monitored 24/7 by Uptime Kuma.
+* **Hardened SIEM Container ([`Compose`](scripts/log-sentinel/docker-compose.example.yml)):** Runs [`ghcr.io/dev-profectus/log-sentinel:1.4.0`](https://github.com/dev-profectus/log-sentinel) bound strictly to `127.0.0.1:8095` behind a Caddy `remote_ip` allowlist (`read_only: true`, `tmpfs: [/tmp:noexec,nosuid]`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit: 256m`, `pids_limit: 128` — **100/100** on `compose-guard` 1.4.0), monitored 24/7 by Uptime Kuma.
 * **Zero-Noise Incremental Shipper ([`scripts/log-sentinel-shipper.py`](scripts/log-sentinel-shipper.py)):** Triggered every 5 minutes by a hardened `systemd` timer (`ProtectSystem=strict`, `NoNewPrivileges=true`). Tracks file `inode` + byte offsets across `logrotate`, runs fast deterministic analysis (`use_ai: false`) first, and only invokes local Ollama (`llama3.2:3b`) + private Telegram alerts on new `HIGH`/`CRITICAL` findings outside a 1-hour cooldown.
 
 ---
@@ -182,7 +182,7 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 * **Docker vs. UFW Monitoring Gotcha:** When `uptime-kuma` runs inside a Docker bridge network and probes internal Caddy HTTPS endpoints, `ufw` drops packets from `172.16.0.0/12` to host port `443` unless explicitly allowed.
 * **Docker Port Publishing Bypasses UFW:** Ports published as `"9000:9000"` are inserted by Docker into the `nat`/`DOCKER` chains *before* `ufw`'s filter rules, so a `ufw allow from <trusted-ip> to any port 9000` rule does **not** restrict them. Services that sit behind Caddy must publish on loopback only (`"127.0.0.1:9000:9000"`) and rely on Caddy's `remote_ip` allowlist; anything that genuinely needs LAN exposure needs explicit `DOCKER-USER` chain rules ([loopback binding guide](docs/loopback-binding.md), verified with `ss -tlnp`).
 * **Container `.env` Rotation Pitfall:** Running `docker restart` does **not** reload updated `.env` values in Docker Compose — token rotation always requires `docker compose up -d --force-recreate`.
-* **DevSecOps Self-Audit:** Every push runs **6 automated checks** (`Gitleaks`, `Bandit`, `ShellCheck`, `Trivy`, `Ansible Syntax Check`, and my own [`compose-guard`](https://github.com/dev-profectus/compose-guard) 1.3.0 container image with 23 rules, `CG001–CG023`) with `contents: read` least privilege.
+* **DevSecOps Self-Audit:** Every push runs **6 automated checks** (`Gitleaks`, `Bandit`, `ShellCheck`, `Trivy`, `Ansible Syntax Check`, and my own [`compose-guard`](https://github.com/dev-profectus/compose-guard) 1.4.0 container image with 25 rules, `CG001–CG025`) with `contents: read` least privilege.
 
 ---
 
