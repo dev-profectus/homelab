@@ -20,7 +20,7 @@ services:
     network_mode: host
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:noexec,nosuid
     mem_limit: 256m
     pids_limit: 128
     # Binds :80/:443 on the host network; every other capability is dropped.

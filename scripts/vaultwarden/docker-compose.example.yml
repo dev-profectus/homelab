@@ -24,7 +24,7 @@ services:
       - WEBSOCKET_ENABLED=true
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:noexec,nosuid
     cap_drop:
       - ALL
     security_opt:

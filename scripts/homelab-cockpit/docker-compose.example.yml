@@ -1,6 +1,6 @@
 services:
   homelab-cockpit:
-    image: ghcr.io/dev-profectus/homelab-cockpit:1.3.0
+    image: ghcr.io/dev-profectus/homelab-cockpit:1.4.0
     container_name: homelab-cockpit
     restart: unless-stopped
     cpus: 0.5
@@ -19,7 +19,7 @@ services:
       - /var/lib/log-sentinel-shipper:/data/soc:ro
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:noexec,nosuid
     cap_drop:
       - ALL
     security_opt:

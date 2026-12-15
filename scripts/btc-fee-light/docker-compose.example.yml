@@ -1,6 +1,6 @@
 services:
   btc-fee-light:
-    image: ghcr.io/dev-profectus/btc-fee-light:1.3.0
+    image: ghcr.io/dev-profectus/btc-fee-light:1.4.0
     container_name: btc-fee-light
     restart: unless-stopped
     cpus: 0.5
