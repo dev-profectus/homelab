@@ -97,9 +97,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      # compose-guard 1.3.0 adds CG021 (CPU limit), CG022 (group_add) and CG023 (log rotation).
+      # compose-guard 1.4.0 adds CG024 (host credential mounts) and CG025 (tmpfs noexec,nosuid).
       - name: Run compose-guard on Compose templates
         run: |
           docker run --rm -v "${{ github.workspace }}/scripts:/scan:ro" \
-            ghcr.io/dev-profectus/compose-guard:1.3.0 \
+            ghcr.io/dev-profectus/compose-guard:1.4.0 \
             /scan --ignore CG002 --fail-on high
