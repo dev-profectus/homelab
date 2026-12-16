@@ -195,6 +195,16 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 * **Container Log Rotation ([`daemon.json`](scripts/docker/daemon.json)):** The Docker daemon defaults to the `json-file` driver with `max-size: 10m` and `max-file: 3` (≤ 30 MB per container), so a chatty or compromised container cannot fill the OS SSD. Copy it to `/etc/docker/daemon.json` (or let the `docker_host` role template it) and `systemctl restart docker`; the limits only apply to containers created afterwards, so recreate existing stacks with `docker compose up -d --force-recreate`.
 * **Endpoint Security:** Workstation SMB shares enforce **SMB3 encryption** (`EncryptData = True`) on Private network profiles only with dedicated hidden local credentials.
 * **Identity & Hardware MFA:** Critical control-plane accounts (password vault, DNS/proxy admin, code forge, and VPN identity provider) are decoupled from consumer Big-Tech SSO and protected with redundant physical **FIDO2 hardware security keys** alongside open-source E2EE TOTP.
+* **Filtering DNS with Validation (AdGuard Home):** the upstream is Quad9 over DoH, secured (threat-blocking) service (`https://dns.quad9.net/dns-query`), with DNSSEC enabled and Cloudflare's security resolver (`https://security.cloudflare-dns.com/dns-query`) as fallback. Blocklists: HaGeZi **Pro** and HaGeZi **Threat Intelligence Feeds**.
+* **Web Service Access:** a second factor is mandatory on Nextcloud, Vaultwarden, Uptime Kuma and Open WebUI (WebAuthn where the application supports it, TOTP otherwise). Portainer has **Force Secure cookies** enabled, and Open WebUI stays fully local: no OpenAI API connection and no webhooks.
+* **FIDO2 Disk Unlock that Survives Kernel Updates (Fedora client):** with LUKS2 unlocked by a YubiKey, tell dracut to always include the `fido2` module, so the initramfs built for each new kernel can still use the token:
+
+  ```bash
+  echo 'add_dracutmodules+=" fido2 "' | sudo tee /etc/dracut.conf.d/fido2.conf
+  sudo dracut --force   # rebuild the current initramfs; repeat with --kver for other installed kernels
+  ```
+
+  Keep a LUKS2 recovery passphrase enrolled, so a lost token or a broken initramfs does not lock you out.
 
 ---
 

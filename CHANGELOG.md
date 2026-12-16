@@ -6,6 +6,7 @@ All notable changes to this homelab IaC and template repository are documented h
 
 ### Security
 - **HSTS for Nextcloud:** the `@cloud` block of `scripts/Caddyfile.example` sends `Strict-Transport-Security: max-age=15552000` (180 days).
+- **Hardening notes:** README documents the AdGuard Home upstream, DNSSEC and HaGeZi lists, the second-factor baseline of the web services and the dracut `fido2` setting for LUKS2 on Fedora.
 
 ## [1.4.0] - 2026-12-15
 
