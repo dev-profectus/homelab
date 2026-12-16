@@ -2,6 +2,11 @@
 
 All notable changes to this homelab IaC and template repository are documented here.
 
+## [Unreleased]
+
+### Security
+- **HSTS for Nextcloud:** the `@cloud` block of `scripts/Caddyfile.example` sends `Strict-Transport-Security: max-age=15552000` (180 days).
+
 ## [1.4.0] - 2026-12-15
 
 ### Changed
