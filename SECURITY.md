@@ -4,6 +4,7 @@
 - Every push and weekly schedule runs **6 automated DevSecOps checks** (`Gitleaks`, `Bandit`, `ShellCheck`, `Trivy`, `Ansible Syntax Check`, and `compose-guard`).
 - Please report any suspected security issue privately via **GitHub Security Advisories**.
 - Hardening guides: [hardware FIDO2 SSH (`ed25519-sk`)](docs/ssh-fido2-hardening.md) · [loopback binding for reverse-proxied containers](docs/loopback-binding.md).
+- **Vault OPSEC lint:** [`brain-sync`](docs/brain-sync.md) blocks e-mail, MAC, IPv6 and carrier-grade NAT addresses, private keys, API tokens and deny-listed terms in a shared Markdown vault before it is snapshotted; its unit runs without network or privileges, and its tests run in the Security CI (`python -m unittest discover -s tests`). See [Verification](docs/brain-sync.md#verification).
 ## Secrets at Rest on the Host
 
 Templates and roles in this repository assume the following permissions for anything secret on the server:

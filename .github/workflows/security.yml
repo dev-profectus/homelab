@@ -46,6 +46,9 @@ jobs:
           python -m pip install --upgrade pip bandit
           bandit -r scripts/ -ll
 
+      - name: Unit tests for host scripts (stdlib unittest)
+        run: python -m unittest discover -s tests -v
+
   shell-lint:
     name: Bash Static Analysis (ShellCheck)
     runs-on: ubuntu-latest
