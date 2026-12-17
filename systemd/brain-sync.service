@@ -1,0 +1,50 @@
+# Sanitized example: lint a Markdown vault and take a local Git snapshot when it is clean.
+# Install: scripts/brain-sync.py -> /usr/local/sbin/brain-sync.py (root:root 0755).
+# Replace the placeholders below: VAULT_USER, /srv/vault and the optional deny-list path.
+[Unit]
+Description=Lint Markdown vault (frontmatter, wikilinks, OPSEC) and snapshot it with Git
+ConditionPathIsDirectory=/srv/vault
+
+[Service]
+Type=oneshot
+User=VAULT_USER
+Group=VAULT_USER
+Environment=BRAIN_SYNC_VAULT=/srv/vault
+# Optional private terms to block, kept outside the vault and the repository (0600).
+# Environment=BRAIN_SYNC_DENYLIST=/etc/brain-sync/denylist.txt
+Environment=HOME=/var/lib/brain-sync
+Environment=GIT_CONFIG_NOSYSTEM=1
+ExecStart=/usr/bin/python3 /usr/local/sbin/brain-sync.py --snapshot
+StateDirectory=brain-sync
+StateDirectoryMode=0700
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=5min
+
+# Local only: no network, no privileges, read-only system except the vault.
+PrivateNetwork=true
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ReadWritePaths=/srv/vault
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
