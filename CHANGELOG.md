@@ -4,6 +4,15 @@ All notable changes to this homelab IaC and template repository are documented h
 
 ## [Unreleased]
 
+### Added
+- **`brain-sync`:** sanitized vault governance lint ([`scripts/brain-sync.py`](scripts/brain-sync.py), stdlib only) for a Markdown vault shared by people and AI agents: frontmatter keys and ISO `updated` dates (`BS001`–`BS003`), broken wikilinks and embeds (`BS004`), one fact per line ≤ 200 characters (`BS005`) and OPSEC rules for e-mail, MAC, IPv6 and carrier-grade NAT addresses, private keys, API tokens and a private deny-list (`BS101`–`BS107`). Findings never echo the matched value. With `--snapshot`, a clean vault is committed to its local Git repository; nothing is pushed.
+- **`systemd/brain-sync.service` + `.timer`:** every 15 minutes (`Persistent=true`), unprivileged placeholder account, `PrivateNetwork=true`, `ProtectSystem=strict` with write access to the vault only, empty capability set, `@system-service` syscall filter and `UMask=0077`.
+- **Tests:** 21 stdlib `unittest` cases for `brain-sync` (`tests/test_brain_sync.py`), run by a new step of the Security CI `python-sast` job.
+
+### Docs
+- [`docs/brain-sync.md`](docs/brain-sync.md): rules, install and verification (`systemd-analyze verify`/`security`, dry run, negative test); linked from `SECURITY.md`.
+- README: vault governance in the architecture diagram, the services table and a new highlight.
+
 ### Security
 - **HSTS for Nextcloud:** the `@cloud` block of `scripts/Caddyfile.example` sends `Strict-Transport-Security: max-age=15552000` (180 days).
 - **Hardening notes:** README documents the AdGuard Home upstream, DNSSEC and HaGeZi lists, the second-factor baseline of the web services and the dracut `fido2` setting for LUKS2 on Fedora.
