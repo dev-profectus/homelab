@@ -43,6 +43,7 @@ flowchart TB
             FEES["btc-fee-light (FastAPI)<br/>Bitcoin Fee Traffic Light + SVG Badge<br/>P2WPKH / P2TR / P2SH Calculator"]
             Core["Nextcloud + MariaDB | Jellyfin<br/>Minecraft (Nebula Mesh) | Bots | Portainer"]
             SMB["Samba NAS"]
+            VLT["Shared Markdown Vault (people + AI agents)<br/>brain-sync.timer 15 min: OPSEC/Frontmatter/Wikilink Lint<br/>Local Git Snapshot only when clean (no push)"]
             BK["Restic + Rclone<br/>Daily 03:00 Encrypted Backup"]
         end
 
@@ -71,6 +72,7 @@ flowchart TB
     CD --> FEES
     SOC -->|"HIGH/CRITICAL + AI Triage"| TG
     MON -->|"Real-Time Alerts"| TG
+    SMB -->|"Notes edited over SMB"| VLT
 ```
 
 ---
@@ -100,6 +102,7 @@ flowchart TB
 | **Local AI** | Open WebUI + Ollama | Unified PWA chat UI backed by both 24/7 CPU models and on-demand RTX 3080 models |
 | **Private Cloud & Media** | Nextcloud + MariaDB, Jellyfin | Self-hosted file sync and media server behind Caddy HTTPS |
 | **Storage** | Samba (SMB) | Structured LAN/Tailscale NAS accessible natively on Windows & Android |
+| **Knowledge & Governance** | Markdown vault + [`brain-sync`](docs/brain-sync.md) | Shared notes for people and AI agents, linted every 15 min (frontmatter, wikilinks, OPSEC) and snapshotted to local Git when clean |
 | **Control Panel** | [`homelab-cockpit`](https://github.com/dev-profectus/homelab-cockpit) | Full-stack FastAPI + React/TypeScript cockpit (zero `docker.sock`, SMART, Restic, AdGuard, GPU WoL, container search/filters/sorting, compact view, Copy MD & shortcuts help) |
 | **Password Vault** | Vaultwarden (Bitwarden) | Self-hosted Argon2id + 2FA/FIDO2 password vault (`SIGNUPS_ALLOWED=false`, `/admin` disabled, SQLite online backup) |
 | **Bitcoin Fee Monitor** | [`btc-fee-light`](https://github.com/dev-profectus/btc-fee-light) | Zero-jargon Bitcoin mempool fee traffic light in EUR/USD/sats (15-block trend, Native SegWit / Taproot (P2TR) / Nested SegWit consolidation, `/api/v1/estimate`, Telegram alerts, 100/100 `compose-guard`) |
@@ -176,13 +179,24 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 
 ---
 
+## Highlight 6: Governance Lint for a Shared Agent Vault (`brain-sync`)
+
+A Markdown vault on the Samba share is the shared memory of the people and AI coding agents that work on the homelab. Every note names a single `owner` (one writer per file), and a hardened timer keeps it honest:
+
+* **Lint ([`scripts/brain-sync.py`](scripts/brain-sync.py), stdlib only):** required frontmatter keys and ISO `updated` dates, resolvable `[[wikilinks]]` and embeds, one fact per line (≤ 200 characters), and OPSEC rules that block e-mail, MAC, IPv6 and carrier-grade NAT addresses, private keys, API tokens and a private deny-list kept outside the vault. Findings show file, line and rule, never the leaked value.
+* **Snapshot:** only a clean vault is committed to its local Git repository, so every agent edit can be diffed and reverted; nothing is pushed.
+* **Sandboxed unit ([`systemd/brain-sync.service`](systemd/brain-sync.service) + [`.timer`](systemd/brain-sync.timer)):** every 15 minutes (`Persistent=true`), unprivileged account, `PrivateNetwork=true`, `ProtectSystem=strict` with write access to the vault only, empty capability set and `@system-service` syscall filter.
+* **Verified:** 21 stdlib `unittest` cases run in the Security CI; the [verification guide](docs/brain-sync.md#verification) covers `systemd-analyze verify`/`security`, a dry run and a negative test.
+
+---
+
 ## Threat Model & Real-World Lessons Learned
 
 * **Zero WAN Attack Surface:** Instead of exposing ports `80`/`443`/`22` or a public VPN endpoint, all external access traverses WireGuard (Tailscale) with Split DNS while public DuckDNS records stay pinned to `127.0.0.1`.
 * **Docker vs. UFW Monitoring Gotcha:** When `uptime-kuma` runs inside a Docker bridge network and probes internal Caddy HTTPS endpoints, `ufw` drops packets from `172.16.0.0/12` to host port `443` unless explicitly allowed.
 * **Docker Port Publishing Bypasses UFW:** Ports published as `"9000:9000"` are inserted by Docker into the `nat`/`DOCKER` chains *before* `ufw`'s filter rules, so a `ufw allow from <trusted-ip> to any port 9000` rule does **not** restrict them. Services that sit behind Caddy must publish on loopback only (`"127.0.0.1:9000:9000"`) and rely on Caddy's `remote_ip` allowlist; anything that genuinely needs LAN exposure needs explicit `DOCKER-USER` chain rules ([loopback binding guide](docs/loopback-binding.md), verified with `ss -tlnp`).
 * **Container `.env` Rotation Pitfall:** Running `docker restart` does **not** reload updated `.env` values in Docker Compose — token rotation always requires `docker compose up -d --force-recreate`.
-* **DevSecOps Self-Audit:** Every push runs **6 automated checks** (`Gitleaks`, `Bandit`, `ShellCheck`, `Trivy`, `Ansible Syntax Check`, and my own [`compose-guard`](https://github.com/dev-profectus/compose-guard) 1.4.0 container image with 25 rules, `CG001–CG025`) with `contents: read` least privilege.
+* **DevSecOps Self-Audit:** Every push runs **6 automated checks** (`Gitleaks`, `Bandit`, `ShellCheck`, `Trivy`, `Ansible Syntax Check`, and my own [`compose-guard`](https://github.com/dev-profectus/compose-guard) 1.4.0 container image with 25 rules, `CG001–CG025`) with `contents: read` least privilege, plus stdlib unit tests for the host scripts (`brain-sync`).
 
 ---
 
