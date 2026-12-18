@@ -186,7 +186,7 @@ A Markdown vault on the Samba share is the shared memory of the people and AI co
 * **Lint ([`scripts/brain-sync.py`](scripts/brain-sync.py), stdlib only):** required frontmatter keys and ISO `updated` dates, resolvable `[[wikilinks]]` and embeds, one fact per line (≤ 200 characters), and OPSEC rules that block e-mail, MAC, IPv6 and carrier-grade NAT addresses, private keys, API tokens and a private deny-list kept outside the vault. Findings show file, line and rule, never the leaked value.
 * **Snapshot:** only a clean vault is committed to its local Git repository, so every agent edit can be diffed and reverted; nothing is pushed.
 * **Sandboxed unit ([`systemd/brain-sync.service`](systemd/brain-sync.service) + [`.timer`](systemd/brain-sync.timer)):** every 15 minutes (`Persistent=true`), unprivileged account, `PrivateNetwork=true`, `ProtectSystem=strict` with write access to the vault only, empty capability set and `@system-service` syscall filter.
-* **Verified:** 21 stdlib `unittest` cases run in the Security CI; the [verification guide](docs/brain-sync.md#verification) covers `systemd-analyze verify`/`security`, a dry run and a negative test.
+* **Verified:** 44 stdlib `unittest` cases run in the Security CI; the [verification guide](docs/brain-sync.md#verification) covers `systemd-analyze verify`/`security`, a dry run and a negative test.
 
 ---
 
