@@ -296,6 +296,18 @@ def _git(vault: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def fingerprint(vault: Path, excludes: tuple[str, ...]) -> dict[str, tuple[int, int]]:
+    """Size and modification time of every note the lint reads."""
+    prints: dict[str, tuple[int, int]] = {}
+    for note in iter_notes(vault, excludes):
+        try:
+            stat = note.stat()
+        except OSError:
+            continue  # vanished: absent from the print, which is itself a change
+        prints[note.relative_to(vault).as_posix()] = (stat.st_size, stat.st_mtime_ns)
+    return prints
+
+
 # Markers git leaves in the repository while an operation waits for the user.
 IN_PROGRESS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
 
@@ -312,8 +324,18 @@ def _operation_in_progress(vault: Path) -> str | None:
     return None
 
 
-def snapshot(vault: Path, now: datetime | None = None) -> str | None:
-    """Commit every change in the vault repository; return the short hash or None."""
+def snapshot(
+    vault: Path,
+    now: datetime | None = None,
+    *,
+    linted: dict[str, tuple[int, int]] | None = None,
+    excludes: tuple[str, ...] = DEFAULT_EXCLUDES,
+) -> str | None:
+    """Commit every change in the vault repository; return the short hash or None.
+
+    ``linted`` is the :func:`fingerprint` taken before the lint: if a note was written,
+    added or removed since, the staged tree is not what was checked and nothing is committed.
+    """
     if _git(vault, "rev-parse", "--is-inside-work-tree").stdout.strip() != "true":
         raise RuntimeError(f"{vault} is not a Git repository (run 'git init' there once)")
     # 'git add -A' and 'git commit' act on the whole repository: a vault nested in a bigger
@@ -331,6 +353,8 @@ def snapshot(vault: Path, now: datetime | None = None) -> str | None:
     added = _git(vault, "add", "-A")
     if added.returncode != 0:
         raise RuntimeError(f"git add failed: {added.stderr.strip()}")
+    if linted is not None and fingerprint(vault, excludes) != linted:
+        raise RuntimeError("notes changed while they were linted; nothing committed, run again")
     if _git(vault, "diff", "--cached", "--quiet").returncode == 0:
         return None
     stamp = (now or datetime.now(UTC)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -402,11 +426,13 @@ def main(argv: list[str] | None = None) -> int:
         print("Error: deny-list is not valid UTF-8", file=sys.stderr)
         return 2
 
-    count, findings = lint_vault(vault, required, args.max_line, denylist, tuple(args.exclude))
+    excludes = tuple(args.exclude)
+    before = fingerprint(vault, excludes) if args.snapshot else None
+    count, findings = lint_vault(vault, required, args.max_line, denylist, excludes)
     commit = None
     if args.snapshot and not findings:
         try:
-            commit = snapshot(vault)
+            commit = snapshot(vault, linted=before, excludes=excludes)
         except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 2

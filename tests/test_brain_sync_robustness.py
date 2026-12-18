@@ -245,6 +245,46 @@ class GitStateTests(VaultTest):
         self.assertEqual(code, 2)
         self.assertIn("git add failed", err)
 
+    def snap_while_linting(self, change) -> tuple[int, str]:  # type: ignore[no-untyped-def]
+        """Run --snapshot, applying ``change`` right after the lint has read the notes."""
+        real_lint = bs.lint_vault
+
+        def lint_then_change(*args: object, **kwargs: object):  # type: ignore[no-untyped-def]
+            result = real_lint(*args, **kwargs)
+            change()
+            return result
+
+        with unittest.mock.patch.object(bs, "lint_vault", lint_then_change):
+            return self.snap()
+
+    def test_note_edited_after_the_lint_is_not_committed(self) -> None:
+        self.init()
+        self.note("a.md", "- fine\n")
+        code, err = self.snap_while_linting(lambda: self.note("a.md", f"- {EMAIL}\n"))
+        self.assertEqual(code, 2)
+        self.assertIn("changed while they were linted", err)
+        self.assertEqual(self.git("rev-list", "--all"), "")
+
+    def test_note_added_or_removed_after_the_lint_is_not_committed(self) -> None:
+        self.init()
+        self.note("a.md", "- fine\n")
+        self.assertEqual(self.snap_while_linting(lambda: self.note("b.md", f"- {EMAIL}\n"))[0], 2)
+        (self.vault / "b.md").unlink()
+        self.assertEqual(self.snap()[0], 0)
+        self.note("c.md", "- fine\n")
+        self.assertEqual(self.snap_while_linting(lambda: (self.vault / "c.md").unlink())[0], 2)
+        self.assertEqual(self.git("rev-list", "--count", "HEAD").strip(), "1")
+
+    def test_changes_outside_the_notes_do_not_abort(self) -> None:
+        self.init()
+        self.note("a.md", "- fine\n")
+        (self.vault / ".obsidian").mkdir()
+
+        def touch_workspace() -> None:
+            (self.vault / ".obsidian" / "workspace.json").write_text("{}", encoding="utf-8")
+
+        self.assertEqual(self.snap_while_linting(touch_workspace)[0], 0)
+
     def test_vault_at_the_top_level_is_committed(self) -> None:
         self.init()
         self.note("a.md", "- fine\n")
