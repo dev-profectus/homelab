@@ -1,6 +1,6 @@
 services:
   log-sentinel:
-    image: ghcr.io/dev-profectus/log-sentinel:1.4.0
+    image: ghcr.io/dev-profectus/log-sentinel:1.5.0
     container_name: log-sentinel
     restart: unless-stopped
     cpus: 1.0
