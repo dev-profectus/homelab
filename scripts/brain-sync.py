@@ -300,6 +300,13 @@ def snapshot(vault: Path, now: datetime | None = None) -> str | None:
     """Commit every change in the vault repository; return the short hash or None."""
     if _git(vault, "rev-parse", "--is-inside-work-tree").stdout.strip() != "true":
         raise RuntimeError(f"{vault} is not a Git repository (run 'git init' there once)")
+    # 'git add -A' and 'git commit' act on the whole repository: a vault nested in a bigger
+    # one would commit files that were never linted.
+    top = _git(vault, "rev-parse", "--show-toplevel").stdout.strip()
+    if not top or Path(top).resolve() != vault.resolve():
+        raise RuntimeError(
+            "the vault must be the top level of its own Git repository (run 'git init' there)"
+        )
     added = _git(vault, "add", "-A")
     if added.returncode != 0:
         raise RuntimeError(f"git add failed: {added.stderr.strip()}")

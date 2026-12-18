@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import contextlib
 import io
+import shutil
+import subprocess  # nosec B404
 import tempfile
 import unittest
 import unittest.mock
@@ -149,3 +151,51 @@ class DenylistTests(VaultTest):
         self.note("a.md", "- fine\n")
         with tempfile.TemporaryDirectory() as outside:
             self.assertEqual(self.run_cli("--denylist", outside)[0], 2)
+
+
+@unittest.skipIf(shutil.which("git") is None, "git not installed")
+class GitStateTests(VaultTest):
+    def git(self, *args: str, cwd: Path | None = None, check: bool = True) -> str:
+        return subprocess.run(  # nosec B603 B607
+            ["git", "-C", str(cwd or self.vault), *args],
+            capture_output=True,
+            text=True,
+            check=check,
+        ).stdout
+
+    def init(self, where: Path | None = None) -> None:
+        where = where or self.vault
+        self.git("init", "-q", "-b", "main", cwd=where)
+        for key, value in (
+            ("commit.gpgsign", "false"),
+            ("user.name", "test"),
+            ("user.email", "test@example.com"),
+        ):
+            self.git("config", key, value, cwd=where)
+
+    def snap(self) -> tuple[int, str]:
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = bs.main(["--vault", str(self.vault), "--snapshot"])
+        return code, err.getvalue()
+
+    def test_vault_nested_in_a_bigger_repository_is_refused(self) -> None:
+        repo = self.vault
+        self.init(repo)
+        (repo / "other.txt").write_text(f"{EMAIL}\n", encoding="utf-8")
+        nested = repo / "vault"
+        nested.mkdir()
+        (nested / "a.md").write_text(HEADER + "- fine\n", encoding="utf-8")
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = bs.main(["--vault", str(nested), "--snapshot"])
+        self.assertEqual(code, 2)
+        self.assertIn("top level", err.getvalue())
+        self.assertEqual(self.git("rev-list", "--all", cwd=repo), "")
+        self.assertEqual(self.git("diff", "--cached", "--name-only", cwd=repo), "")
+
+    def test_vault_at_the_top_level_is_committed(self) -> None:
+        self.init()
+        self.note("a.md", "- fine\n")
+        self.assertEqual(self.snap()[0], 0)
+        self.assertEqual(self.git("show", "--name-only", "--format=").split(), ["a.md"])
