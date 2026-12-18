@@ -8,12 +8,14 @@ Units: [`systemd/brain-sync.service`](../systemd/brain-sync.service) and [`syste
 
 | Rule | Check |
 | :--- | :--- |
-| `BS000` | Note is not valid UTF-8 |
+| `BS000` | Note is not valid UTF-8 or cannot be read |
 | `BS001` | Missing or unterminated frontmatter block (`---` … `---`) |
 | `BS002` | Required frontmatter key missing or empty (default `owner`, `updated`, `tags`; `--required-keys`) |
 | `BS003` | `updated` is not `YYYY-MM-DD` or is in the future |
 | `BS004` | Wikilink or embed that resolves to no file (`[[note]]`, `[[dir/note\|alias]]`, `[[note#heading]]`, `![[file.png]]`) |
 | `BS005` | Line longer than `--max-line` (default 200, `0` disables), outside frontmatter, tables and code blocks |
+| `BS006` | Note larger than 2 MiB (reported without reading it whole) |
+| `BS008` | Symlink or junction that points outside the vault (Obsidian would show its content unchecked); the target is never printed |
 | `BS101` | E-mail address (except `example.com/.net/.org`) |
 | `BS102` | MAC address (except the `00:00:5e:00:53:xx` documentation range) |
 | `BS103` | IPv6 address (except `2001:db8::/32`); times such as `03:00:12` are ignored |
@@ -38,6 +40,8 @@ sudo -u VAULT_USER git -C /srv/vault init          # once; add a .gitignore for 
 sudo systemctl daemon-reload
 sudo systemctl enable --now brain-sync.timer
 ```
+
+The snapshot is refused (exit code `2`, nothing committed) when the vault is not the top level of its own repository, while a merge, rebase, cherry-pick or revert is in progress or files are unmerged, and when a note is written, added or removed between the lint and `git add -A` (the next run picks it up).
 
 The snapshot commit is unsigned and authored as `brain-sync <brain-sync@localhost>`. If the vault repository sets `commit.gpgsign=true`, the unit has no key and the run fails with exit code `2`.
 
