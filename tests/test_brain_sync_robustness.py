@@ -9,6 +9,7 @@ import contextlib
 import io
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 # unittest discover -s tests puts this directory on sys.path.
@@ -74,3 +75,54 @@ class LinkTests(VaultTest):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FileContentTests(VaultTest):
+    def test_oversized_note_is_a_finding_and_is_not_read_whole(self) -> None:
+        path = self.note("big.md", f"- {EMAIL}\n")
+        with path.open("r+b") as handle:  # sparse: cheap to create, huge to read
+            handle.truncate(256 * 1024 * 1024)
+        reads: list[int] = []
+        real_open = Path.open
+
+        def spy(self: Path, *args: object, **kwargs: object):  # type: ignore[no-untyped-def]
+            handle = real_open(self, *args, **kwargs)
+            real_read = handle.read
+            handle.read = lambda size=-1: reads.append(size) or real_read(size)  # type: ignore[method-assign]
+            return handle
+
+        with unittest.mock.patch.object(Path, "open", spy):
+            _, findings = bs.lint_vault(self.vault, today=TODAY)
+        self.assertEqual([(f.rule, f.path) for f in findings], [("BS006", "big.md")])
+        self.assertTrue(reads and all(0 < size <= bs.MAX_NOTE_BYTES + 1 for size in reads))
+
+    def test_note_at_the_size_limit_is_linted(self) -> None:
+        path = self.note("edge.md", "")
+        filler = "x" * 100 + "\n"
+        body = filler * ((bs.MAX_NOTE_BYTES - len(HEADER)) // len(filler))
+        path.write_bytes((HEADER + body).encode())
+        self.assertLessEqual(path.stat().st_size, bs.MAX_NOTE_BYTES)
+        self.assertEqual(self.rules(), [])
+
+    def test_binary_and_non_utf8_notes(self) -> None:
+        (self.vault / "bin.md").write_bytes(b"\x00\x01\xff\xfe" * 64)
+        (self.vault / "latin.md").write_bytes(HEADER.encode() + "- caf\xe9\n".encode("latin-1"))
+        self.assertEqual(self.rules(), ["BS000", "BS000"])
+
+    def test_crlf_and_cr_notes_keep_their_frontmatter(self) -> None:
+        (self.vault / "crlf.md").write_bytes((HEADER + "- fine\n").replace("\n", "\r\n").encode())
+        (self.vault / "cr.md").write_bytes((HEADER + "- fine\n").replace("\n", "\r").encode())
+        self.assertEqual(self.rules(), [])
+
+    def test_unreadable_note_is_a_finding_not_a_crash(self) -> None:
+        self.note("a.md", "- fine\n")
+        real_open = Path.open
+
+        def deny(self: Path, *args: object, **kwargs: object):  # type: ignore[no-untyped-def]
+            if self.name == "a.md":
+                raise PermissionError(13, "Permission denied")
+            return real_open(self, *args, **kwargs)
+
+        with unittest.mock.patch.object(Path, "open", deny):
+            _, findings = bs.lint_vault(self.vault, today=TODAY)
+        self.assertEqual([(f.rule, f.message) for f in findings], [("BS000", "cannot be read")])

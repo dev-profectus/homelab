@@ -35,6 +35,9 @@ from pathlib import Path
 DEFAULT_REQUIRED_KEYS = ("owner", "updated", "tags")
 DEFAULT_EXCLUDES = (".git", ".obsidian", ".trash", "node_modules")
 DEFAULT_MAX_LINE = 200
+# A Markdown note this large is a pasted dump or a mistake; reading it whole would only
+# slow every run (and could exhaust memory on a small host).
+MAX_NOTE_BYTES = 2 * 1024 * 1024
 
 FENCE = re.compile(r"^\s*(```|~~~)")
 INLINE_CODE = re.compile(r"`[^`]*`")
@@ -203,7 +206,15 @@ def lint_note(
 ) -> list[Finding]:
     rel = path.relative_to(vault).as_posix()
     try:
-        text = path.read_text(encoding="utf-8")
+        with path.open("rb") as handle:
+            raw = handle.read(MAX_NOTE_BYTES + 1)
+    except OSError:
+        return [Finding("BS000", rel, 0, "cannot be read")]
+    if len(raw) > MAX_NOTE_BYTES:
+        limit = MAX_NOTE_BYTES // (1024 * 1024)
+        return [Finding("BS006", rel, 0, f"larger than {limit} MiB; not linted")]
+    try:
+        text = raw.decode("utf-8")  # splitlines() below handles CRLF and CR
     except UnicodeDecodeError:
         return [Finding("BS000", rel, 0, "not valid UTF-8")]
     lines = text.splitlines()
