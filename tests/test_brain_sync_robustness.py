@@ -285,6 +285,29 @@ class GitStateTests(VaultTest):
 
         self.assertEqual(self.snap_while_linting(touch_workspace)[0], 0)
 
+    def test_git_missing_or_hanging_is_a_runtime_error(self) -> None:
+        self.init()
+        self.note("a.md", "- fine\n")
+        with unittest.mock.patch.object(bs.shutil, "which", return_value=None):
+            code, err = self.snap()
+        self.assertEqual((code, "git is not installed" in err), (2, True))
+        hang = subprocess.TimeoutExpired(cmd="git", timeout=120)
+        with unittest.mock.patch.object(bs.subprocess, "run", side_effect=hang):
+            self.assertEqual(self.snap()[0], 2)
+        self.assertEqual(self.git("rev-list", "--all"), "")
+
+    def test_failing_commit_is_a_runtime_error(self) -> None:
+        self.init()
+        self.note("a.md", "- fine\n")
+        hooks = Path(self.git("rev-parse", "--git-path", "hooks").strip())
+        hook = self.vault / hooks / "pre-commit"
+        hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        hook.chmod(0o755)
+        code, err = self.snap()
+        self.assertEqual(code, 2)
+        self.assertIn("git commit failed", err)
+        self.assertEqual(self.git("rev-list", "--all"), "")
+
     def test_vault_at_the_top_level_is_committed(self) -> None:
         self.init()
         self.note("a.md", "- fine\n")
