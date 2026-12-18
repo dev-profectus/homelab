@@ -7,7 +7,18 @@ All notable changes to this homelab IaC and template repository are documented h
 ### Added
 - **`brain-sync`:** sanitized vault governance lint ([`scripts/brain-sync.py`](scripts/brain-sync.py), stdlib only) for a Markdown vault shared by people and AI agents: frontmatter keys and ISO `updated` dates (`BS001`–`BS003`), broken wikilinks and embeds (`BS004`), one fact per line ≤ 200 characters (`BS005`) and OPSEC rules for e-mail, MAC, IPv6 and carrier-grade NAT addresses, private keys, API tokens and a private deny-list (`BS101`–`BS107`). Findings never echo the matched value. With `--snapshot`, a clean vault is committed to its local Git repository; nothing is pushed.
 - **`systemd/brain-sync.service` + `.timer`:** every 15 minutes (`Persistent=true`), unprivileged placeholder account, `PrivateNetwork=true`, `ProtectSystem=strict` with write access to the vault only, empty capability set, `@system-service` syscall filter and `UMask=0077`.
-- **Tests:** 21 stdlib `unittest` cases for `brain-sync` (`tests/test_brain_sync.py`), run by a new step of the Security CI `python-sast` job.
+- **Tests:** 44 stdlib `unittest` cases for `brain-sync` (`tests/test_brain_sync.py`; `tests/test_brain_sync_robustness.py` for links, file sizes, deny-list and Git state), run by a new step of the Security CI `python-sast` job.
+
+### Fixed
+- **`brain-sync` snapshot of a vault nested in a bigger repository** committed the parent's unrelated, unlinted files; the vault must now be the top level of its own repository.
+- **`brain-sync` during a merge, rebase, cherry-pick or revert** (or with unmerged files) marked the conflicts resolved and committed them with their markers; the snapshot is now refused.
+- **`brain-sync` race between lint and snapshot:** a note written, added or removed after the lint was committed unchecked; the snapshot now aborts and the next run picks it up.
+- **`brain-sync` symlinks or junctions pointing outside the vault** were skipped silently, though Obsidian shows their content; they are now findings (`BS008`) and block the snapshot.
+- **`brain-sync` oversized notes** were read whole (a 300 MB note took 36 s); notes over 2 MiB are now a finding (`BS006`) read in a bounded chunk, and an unreadable note is a `BS000` finding instead of a traceback.
+- **`brain-sync` deny-list that is not UTF-8** ended in a traceback; it is now a usage error (exit `2`).
+
+### Security
+- CI: all GitHub Actions are pinned to full commit SHAs (with the version as a comment); the workflow keeps `contents: read`.
 
 ### Docs
 - [`docs/brain-sync.md`](docs/brain-sync.md): rules, install and verification (`systemd-analyze verify`/`security`, dry run, negative test); linked from `SECURITY.md`.
