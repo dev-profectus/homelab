@@ -370,6 +370,9 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as exc:
         print(f"Error: cannot read deny-list: {exc.strerror}", file=sys.stderr)
         return 2
+    except UnicodeDecodeError:
+        print("Error: deny-list is not valid UTF-8", file=sys.stderr)
+        return 2
 
     count, findings = lint_vault(vault, required, args.max_line, denylist, tuple(args.exclude))
     commit = None

@@ -126,3 +126,26 @@ class FileContentTests(VaultTest):
         with unittest.mock.patch.object(Path, "open", deny):
             _, findings = bs.lint_vault(self.vault, today=TODAY)
         self.assertEqual([(f.rule, f.message) for f in findings], [("BS000", "cannot be read")])
+
+
+class DenylistTests(VaultTest):
+    def run_cli(self, *args: str) -> tuple[int, str]:
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = bs.main(["--vault", str(self.vault), *args])
+        return code, err.getvalue()
+
+    def test_non_utf8_denylist_is_a_usage_error(self) -> None:
+        self.note("a.md", "- fine\n")
+        with tempfile.TemporaryDirectory() as outside:
+            denylist = Path(outside) / "deny.txt"
+            denylist.write_bytes("caf\xe9\n".encode("latin-1"))
+            code, err = self.run_cli("--denylist", str(denylist))
+        self.assertEqual(code, 2)
+        self.assertIn("not valid UTF-8", err)
+        self.assertNotIn("caf", err)
+
+    def test_denylist_that_is_a_directory_is_a_usage_error(self) -> None:
+        self.note("a.md", "- fine\n")
+        with tempfile.TemporaryDirectory() as outside:
+            self.assertEqual(self.run_cli("--denylist", outside)[0], 2)
