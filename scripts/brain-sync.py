@@ -10,6 +10,8 @@ Sanitized homelab template (stdlib only, no network):
 - OPSEC: e-mail addresses, MAC addresses, non-documentation IPv6, carrier-grade NAT
   IPv4 (RFC 6598), private key blocks, common API token formats and any term listed
   in an optional deny-list file. Findings never echo the matched text.
+- Links: symlinks or junctions that point outside the vault (shown by Obsidian, never
+  linted) are findings.
 - Snapshot: with ``--snapshot`` and no findings, ``git add -A`` and one local commit in
   the vault repository. Nothing is ever pushed.
 
@@ -125,6 +127,39 @@ def iter_notes(vault: Path, excludes: tuple[str, ...]) -> list[Path]:
     return notes
 
 
+def _is_link(path: Path) -> bool:
+    return path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction())
+
+
+def find_escaping_links(vault: Path, excludes: tuple[str, ...]) -> list[Finding]:
+    """Symlinks (and Windows junctions) under the vault whose target lies outside it.
+
+    The lint never follows them, but Obsidian does: their content would be shown and
+    synced without being checked. The target is never echoed.
+    """
+    root = vault.resolve()
+    findings: list[Finding] = []
+    for current, dirs, files in os.walk(root, followlinks=False):
+        here = Path(current)
+        dirs[:] = sorted(
+            d for d in dirs if not any(fnmatch.fnmatch(d, pattern) for pattern in excludes)
+        )
+        for name in dirs + sorted(files):
+            if any(fnmatch.fnmatch(name, pattern) for pattern in excludes):
+                continue
+            path = here / name
+            if not _is_link(path):
+                continue
+            try:
+                inside = path.resolve().is_relative_to(root)
+            except (OSError, RuntimeError):  # unreadable link or symlink loop
+                inside = False
+            if not inside:
+                rel = path.relative_to(root).as_posix()
+                findings.append(Finding("BS008", rel, 0, "link points outside the vault"))
+    return findings
+
+
 def build_index(vault: Path, excludes: tuple[str, ...]) -> set[str]:
     """Every link target a note can use: stem, relative path without .md, file names."""
     index: set[str] = set()
@@ -231,6 +266,7 @@ def lint_vault(
     findings: list[Finding] = []
     for note in notes:
         findings += lint_note(note, vault, index, required, max_line, denylist or [], today)
+    findings += find_escaping_links(vault, excludes)
     return len(notes), findings
 
 
