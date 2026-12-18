@@ -296,6 +296,22 @@ def _git(vault: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+# Markers git leaves in the repository while an operation waits for the user.
+IN_PROGRESS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
+
+
+def _operation_in_progress(vault: Path) -> str | None:
+    """Name of a pending merge/rebase/cherry-pick/revert, or 'conflicts' for unmerged files."""
+    for marker in IN_PROGRESS:
+        path = _git(vault, "rev-parse", "--git-path", marker).stdout.strip()
+        if path and (vault / path).exists():
+            return marker
+    unmerged = _git(vault, "ls-files", "--unmerged")
+    if unmerged.returncode != 0 or unmerged.stdout.strip():
+        return "conflicts"
+    return None
+
+
 def snapshot(vault: Path, now: datetime | None = None) -> str | None:
     """Commit every change in the vault repository; return the short hash or None."""
     if _git(vault, "rev-parse", "--is-inside-work-tree").stdout.strip() != "true":
@@ -307,6 +323,11 @@ def snapshot(vault: Path, now: datetime | None = None) -> str | None:
         raise RuntimeError(
             "the vault must be the top level of its own Git repository (run 'git init' there)"
         )
+    # 'git add -A' would mark conflicts resolved, markers and all, and the commit would
+    # conclude the user's merge or rebase step for them.
+    pending = _operation_in_progress(vault)
+    if pending:
+        raise RuntimeError(f"a Git operation is in progress ({pending}); finish or abort it first")
     added = _git(vault, "add", "-A")
     if added.returncode != 0:
         raise RuntimeError(f"git add failed: {added.stderr.strip()}")

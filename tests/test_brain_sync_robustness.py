@@ -194,6 +194,57 @@ class GitStateTests(VaultTest):
         self.assertEqual(self.git("rev-list", "--all", cwd=repo), "")
         self.assertEqual(self.git("diff", "--cached", "--name-only", cwd=repo), "")
 
+    def conflict(self) -> None:
+        """Leave the vault in the middle of a conflicting merge."""
+        self.init()
+        self.note("a.md", "- base\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+        self.git("checkout", "-qb", "other")
+        self.note("a.md", "- other\n")
+        self.git("commit", "-qam", "other")
+        self.git("checkout", "-q", "main")
+        self.note("a.md", "- main\n")
+        self.git("commit", "-qam", "main")
+        self.git("merge", "other", check=False)
+
+    def test_merge_with_conflicts_is_not_concluded(self) -> None:
+        self.conflict()
+        head = self.git("rev-parse", "HEAD")
+        code, err = self.snap()
+        self.assertEqual(code, 2)
+        self.assertIn("MERGE_HEAD", err)
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+        self.assertNotEqual(self.git("ls-files", "--unmerged"), "")  # still the user's to resolve
+
+    def test_conflicts_without_a_merge_head_are_refused(self) -> None:
+        self.conflict()
+        merge_head = Path(self.git("rev-parse", "--git-path", "MERGE_HEAD").strip())
+        (self.vault / merge_head).unlink()  # as after a conflicting 'git stash pop'
+        code, err = self.snap()
+        self.assertEqual(code, 2)
+        self.assertIn("conflicts", err)
+
+    def test_rebase_in_progress_is_refused(self) -> None:
+        self.init()
+        self.note("a.md", "- fine\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+        marker = Path(self.git("rev-parse", "--git-path", "rebase-merge").strip())
+        (self.vault / marker).mkdir()
+        self.note("b.md", "- new\n")
+        self.assertEqual(self.snap()[0], 2)
+        self.assertEqual(self.git("rev-list", "--count", "HEAD").strip(), "1")
+
+    def test_index_lock_is_a_runtime_error(self) -> None:
+        self.init()
+        self.note("a.md", "- fine\n")
+        lock = Path(self.git("rev-parse", "--git-path", "index.lock").strip())
+        (self.vault / lock).write_text("", encoding="utf-8")
+        code, err = self.snap()
+        self.assertEqual(code, 2)
+        self.assertIn("git add failed", err)
+
     def test_vault_at_the_top_level_is_committed(self) -> None:
         self.init()
         self.note("a.md", "- fine\n")
