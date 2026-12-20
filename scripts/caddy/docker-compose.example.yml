@@ -1,7 +1,7 @@
 # Sanitized Caddy Reverse Proxy stack — Internal Wildcard HTTPS via Let's Encrypt DNS-01
 # Create a .env file (chmod 600) alongside this compose file:
-#   DUCKDNS_DOMAIN=example.duckdns.org
-#   DUCKDNS_TOKEN=<your-duckdns-token>
+#   LAB_DOMAIN=lab.example.org
+#   CF_API_TOKEN=<your-cloudflare-api-token>   # scoped: Zone.Zone:Read + Zone.DNS:Edit on this one zone
 # Note: After rotating tokens in .env, run: docker compose up -d --force-recreate
 
 services:

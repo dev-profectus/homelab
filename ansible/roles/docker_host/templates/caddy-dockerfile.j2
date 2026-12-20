@@ -1,8 +1,8 @@
-# Managed by Ansible — Caddy with DuckDNS DNS-01 module
+# Managed by Ansible — Caddy with Cloudflare DNS-01 module
 FROM caddy:2-builder AS builder
 
 RUN xcaddy build \
-    --with github.com/caddy-dns/duckdns
+    --with github.com/caddy-dns/cloudflare
 
 FROM caddy:2-alpine
 

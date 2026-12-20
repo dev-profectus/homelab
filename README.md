@@ -4,7 +4,7 @@
 
 [![Security CI](https://github.com/dev-profectus/homelab/actions/workflows/security.yml/badge.svg)](https://github.com/dev-profectus/homelab/actions/workflows/security.yml)
 [![OS](https://img.shields.io/badge/Ubuntu-26.04_LTS-E95420?style=flat-square&logo=ubuntu&logoColor=white)](https://ubuntu.com/)
-[![Docker](https://img.shields.io/badge/Docker-19_Containers-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
+[![Docker](https://img.shields.io/badge/Docker-21_Containers-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
 [![Ansible](https://img.shields.io/badge/IaC-Ansible_5_Roles-EE0000?style=flat-square&logo=ansible&logoColor=white)](ansible/README.md)
 [![Caddy](https://img.shields.io/badge/TLS-Caddy_DNS--01_HTTPS-1F88C0?style=flat-square&logo=caddy&logoColor=white)](https://caddyserver.com/)
 [![Tailscale](https://img.shields.io/badge/VPN-Tailscale_WireGuard-4B32C3?style=flat-square&logo=tailscale&logoColor=white)](https://tailscale.com/)
@@ -81,12 +81,12 @@ flowchart TB
 
 | Node | Hardware | Role |
 | :--- | :--- | :--- |
-| **Server (24/7)** | Intel i7-8750H (6C/12T), 16 GB RAM, 256 GB SSD (OS) + 1 TB HDD (Data) | Core services, Docker host (19 containers), NAS, DNS, Reverse Proxy, VPN |
+| **Server (24/7)** | Intel i7-8750H (6C/12T), 16 GB RAM, 256 GB SSD (OS) + 1 TB HDD (Data) | Core services, Docker host (21 containers), NAS, DNS, Reverse Proxy, VPN |
 | **GPU Workstation** | AMD Ryzen 5 5600X, 32 GB RAM, NVIDIA RTX 3080 (10 GB VRAM) | Development workstation + on-demand LLM inference |
 | **Mobile & Remote** | Ryzen 7 5800H Laptop, Flagship Phone (Wi-Fi 7 MLO), Tablet | Remote HTTPS PWAs & native apps via Tailscale Split DNS + SMB |
 
 * **Battery Protection & Built-In UPS:** A custom `systemd` unit pins `/sys/class/power_supply/BAT0/charge_control_end_threshold` to **60%** on every boot (bypassing the battery in AC idle at ~58%). Combined with Beszel's `< 40%` battery alert, the laptop battery doubles as a free **power-outage UPS** with Telegram alerting.
-* **Disk & Thermal Monitoring:** `smartmontools` (`smartd`) + Beszel (`hwmon`) track SMART health and temperatures continuously; CPU idles around **46 °C** with ~5 GB / 14 GB RAM used across 19 containers.
+* **Disk & Thermal Monitoring:** `smartmontools` (`smartd`) + Beszel (`hwmon`) track SMART health and temperatures continuously; CPU idles around **46 °C** with ~5 GB / 14 GB RAM used across 21 containers.
 
 ---
 
@@ -94,7 +94,7 @@ flowchart TB
 
 | Category | Stack | Purpose |
 | :--- | :--- | :--- |
-| **Reverse Proxy & TLS** | Caddy (`caddy-dns/duckdns`) | Internal HTTP/2 & HTTP/3 wildcard HTTPS via Let's Encrypt DNS-01 (zero WAN ports) |
+| **Reverse Proxy & TLS** | Caddy (`caddy-dns/cloudflare`) | Internal HTTP/2 & HTTP/3 wildcard HTTPS via Let's Encrypt DNS-01 (zero WAN ports) |
 | **Observability & Alerts** | Uptime Kuma v2 + Beszel | Service/TLS monitoring, backup heartbeats, CPU/RAM/thermal/battery metrics & Telegram alerts |
 | **Mini-SOC & SIEM** | [log-sentinel](https://github.com/dev-profectus/log-sentinel) + Shipper | Hardened FastAPI Mini-SIEM (LS001–LS011, MITRE/NIS2: sensitive-path probing, DNS tunneling, web exploit payloads, 5xx bursts, OpenSSH 9.8+, SARIF 2.1.0 & HTML reports, per-rule metrics) with incremental 5-min host shipper, local Ollama triage & Telegram alerts |
 | **Network & DNS** | AdGuard Home | Network-wide ad/tracker blocking (IPv4 + IPv6 Link-Local DNS, Quad9 DoH) & local DNS rewrites |
@@ -137,7 +137,7 @@ flowchart TB
 ## Highlight 2: Zero-Exposed-Port Internal HTTPS & Observability
 
 * **Wildcard TLS Without Exposing WAN Ports ([`Caddyfile`](scripts/Caddyfile.example) | [`Compose`](scripts/caddy/docker-compose.example.yml) | [`Dockerfile`](scripts/caddy/Dockerfile.example)):**
-  * Built from the official `caddy:2-builder` with `github.com/caddy-dns/duckdns` using Let's Encrypt **DNS-01** validation.
+  * Built from the official `caddy:2-builder` with `github.com/caddy-dns/cloudflare` using Let's Encrypt **DNS-01** (a Cloudflare API token scoped to the one zone: `Zone:Read` + `DNS:Edit`) validation.
   * Public DNS points strictly to `127.0.0.1` (never leaking home WAN or LAN IPs); **AdGuard Home DNS Rewrites** resolve `*.<domain>` inside the LAN, and **Tailscale Split DNS** routes the exact same hostnames over 5G/external Wi-Fi.
   * Enables clean PWAs (Open WebUI, Uptime Kuma, Beszel) and native Android apps (Jellyfin, Nextcloud) with valid trusted certificates everywhere.
 * **Observability & Automated Alerting ([`Compose`](scripts/monitoring/docker-compose.example.yml)):**
@@ -192,7 +192,7 @@ A Markdown vault on the Samba share is the shared memory of the people and AI co
 
 ## Threat Model & Real-World Lessons Learned
 
-* **Zero WAN Attack Surface:** Instead of exposing ports `80`/`443`/`22` or a public VPN endpoint, all external access traverses WireGuard (Tailscale) with Split DNS while public DuckDNS records stay pinned to `127.0.0.1`.
+* **Zero WAN Attack Surface:** Instead of exposing ports `80`/`443`/`22` or a public VPN endpoint, all external access traverses WireGuard (Tailscale) with Split DNS while the public `*.lab` records at Cloudflare stay DNS-only and pinned to `127.0.0.1`.
 * **Docker vs. UFW Monitoring Gotcha:** When `uptime-kuma` runs inside a Docker bridge network and probes internal Caddy HTTPS endpoints, `ufw` drops packets from `172.16.0.0/12` to host port `443` unless explicitly allowed.
 * **Docker Port Publishing Bypasses UFW:** Ports published as `"9000:9000"` are inserted by Docker into the `nat`/`DOCKER` chains *before* `ufw`'s filter rules, so a `ufw allow from <trusted-ip> to any port 9000` rule does **not** restrict them. Services that sit behind Caddy must publish on loopback only (`"127.0.0.1:9000:9000"`) and rely on Caddy's `remote_ip` allowlist; anything that genuinely needs LAN exposure needs explicit `DOCKER-USER` chain rules ([loopback binding guide](docs/loopback-binding.md), verified with `ss -tlnp`).
 * **Container `.env` Rotation Pitfall:** Running `docker restart` does **not** reload updated `.env` values in Docker Compose — token rotation always requires `docker compose up -d --force-recreate`.

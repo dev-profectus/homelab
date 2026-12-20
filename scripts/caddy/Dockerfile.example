@@ -1,8 +1,8 @@
-# Build Caddy with the DuckDNS DNS-01 module for zero-exposed-port wildcard HTTPS
+# Build Caddy with the Cloudflare DNS-01 module for zero-exposed-port wildcard HTTPS
 FROM caddy:2-builder AS builder
 
 RUN xcaddy build \
-    --with github.com/caddy-dns/duckdns
+    --with github.com/caddy-dns/cloudflare
 
 FROM caddy:2-alpine
 

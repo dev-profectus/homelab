@@ -14,7 +14,7 @@ services:
     volumes:
       - /data/appdata/vaultwarden/data:/data
     environment:
-      - DOMAIN=https://vault.example.duckdns.org
+      - DOMAIN=https://vault.lab.example.org
       - ROCKET_PORT=8080
       - SIGNUPS_ALLOWED=false
       - INVITATIONS_ALLOWED=false
