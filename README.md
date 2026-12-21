@@ -106,6 +106,7 @@ flowchart TB
 | **Control Panel** | [`homelab-cockpit`](https://github.com/dev-profectus/homelab-cockpit) | Full-stack FastAPI + React/TypeScript cockpit (zero `docker.sock`, SMART, Restic, AdGuard, GPU WoL, container search/filters/sorting, compact view, Copy MD & shortcuts help) |
 | **Password Vault** | Vaultwarden (Bitwarden) | Self-hosted Argon2id + 2FA/FIDO2 password vault (`SIGNUPS_ALLOWED=false`, `/admin` disabled, SQLite online backup) |
 | **Bitcoin Fee Monitor** | [`btc-fee-light`](https://github.com/dev-profectus/btc-fee-light) | Zero-jargon Bitcoin mempool fee traffic light in EUR/USD/sats (15-block trend, Native SegWit / Taproot (P2TR) / Nested SegWit consolidation, `/api/v1/estimate`, Telegram alerts, 100/100 `compose-guard`) |
+| **Private Messaging Relay** | `verochat-relay` + `verochat-ts` (Tailscale sidecar) | Relay of the private `verochat` end-to-end encrypted messenger (stores only sealed, fixed-size envelopes in memory, no request logs). Its own userspace Tailscale sidecar is the only way in: `tailscale serve` terminates HTTPS inside the sidecar's network namespace, Funnel is off and nothing is published on the host or the LAN; both containers are `read_only` with `cap_drop: [ALL]` |
 | **Management & Bots** | Portainer + Docker Compose | Stack orchestration plus 2 custom automation bots |
 
 ### Self-Built Components (v1.5.0)
