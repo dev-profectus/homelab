@@ -144,7 +144,7 @@ flowchart TB
   * **Beszel + Agent** communicate over a local **Unix socket** (zero extra TCP ports exposed), tracking CPU, RAM, `/`, `/data`, thermals, containers, and battery/UPS status.
   * **Uptime Kuma v2** (bound to `127.0.0.1`) monitors all HTTPS endpoints, TLS certificate expiry, and daily backup heartbeats — firing instant alerts to a private **Telegram** bot.
 * **Process, Capability & `tmpfs` Hardening:** Every Compose template sets `pids_limit` (fork-bomb protection), `cap_drop: [ALL]` (re-adding only `NET_BIND_SERVICE` for Caddy and `CHOWN`/`SETUID`/`SETGID` for Uptime Kuma's privilege-dropping entrypoint), and explicit `noexec,nosuid` flags on every `tmpfs` mount — zero `CG018`–`CG027` findings on `compose-guard` 1.5.0.
-* **CPU Limits & Log Rotation:** Every Compose template sets `cpus` and `json-file` rotation (3 × 10 MB). `compose-guard` 1.5.0 still reports missing healthchecks (Caddy, monitoring) and writable root filesystems (monitoring) as `MEDIUM`/`LOW` findings.
+* **CPU Limits & Log Rotation:** Every Compose template sets `cpus` and `json-file` rotation (3 × 10 MB). Every template has a `healthcheck`, and every root filesystem is `read_only` except the Docker socket proxy's, an accepted risk recorded in `scripts/.compose-guard.yml`.
 
 ---
 
