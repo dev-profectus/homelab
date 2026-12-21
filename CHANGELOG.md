@@ -6,6 +6,7 @@ All notable changes to this homelab IaC and template repository are documented h
 
 ### Changed
 - **Caddy DNS-01 moved from DuckDNS to Cloudflare:** the build module is `caddy-dns/cloudflare`, the `Caddyfile`, Ansible and Compose templates use `LAB_DOMAIN` (`lab.example.org`) and `CF_API_TOKEN` (a token scoped to one zone), and the public wildcard record stays DNS-only on `127.0.0.1`.
+- **Caddy template:** a `healthcheck` on the admin API (loopback, host network) in the Compose example and the Ansible template: 100/100 on `compose-guard`.
 - **Documentation:** the server runs 21 containers (was 19), now including `verochat-relay` and its Tailscale sidecar.
 
 ## [1.5.0] - 2026-12-18

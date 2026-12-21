@@ -27,6 +27,13 @@ services:
       - no-new-privileges:true
     env_file:
       - .env
+    # The admin API answers on the loopback of the host network; it is not published elsewhere.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./data:/data
