@@ -4,6 +4,8 @@ All notable changes to this homelab IaC and template repository are documented h
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-24
+
 ### Added
 - **Onion relay template** ([`scripts/verochat-onion/`](scripts/verochat-onion/docker-compose.example.yml)): a relay published only as a Tor v3 onion service, on an `internal` network with no route out; Compose, `torrc` and the Tor image file, both services `read_only` with `cap_drop: [ALL]`, 100/100 on `compose-guard`.
 
@@ -12,6 +14,7 @@ All notable changes to this homelab IaC and template repository are documented h
 - **`brain-sync` on a long line without spaces** took quadratic time (about 35 s for 200 kB); the local part of an e-mail address is now bounded to 64 characters.
 
 ### Changed
+- **Self-built images and CI:** templates and documentation use the `1.6.0` images; CI scans them with `compose-guard` 1.6.0.
 - **Caddy DNS-01 moved from DuckDNS to Cloudflare:** the build module is `caddy-dns/cloudflare`, the `Caddyfile`, Ansible and Compose templates use `LAB_DOMAIN` (`lab.example.org`) and `CF_API_TOKEN` (a token scoped to one zone), and the public wildcard record stays DNS-only on `127.0.0.1`.
 - **Monitoring template:** `healthcheck` on all four services and `read_only` (with a `noexec,nosuid` `/tmp`) on Uptime Kuma and Beszel; the socket proxy keeps a writable root filesystem, because its entrypoint renders `haproxy.cfg` beside the template, which is now an accepted risk in `scripts/.compose-guard.yml`.
 - **Caddy template:** a `healthcheck` on the admin API (loopback, host network) in the Compose example and the Ansible template: 100/100 on `compose-guard`.

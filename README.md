@@ -113,14 +113,14 @@ flowchart TB
 | **Onion Relay** | `verochat-relay-onion` + `verochat-tor` ([template](scripts/verochat-onion/docker-compose.example.yml) / [`torrc`](scripts/verochat-onion/torrc)) | A second, separate relay reachable only as a Tor v3 onion service: it sits on an `internal` network with no route out, Tor runs with `SocksPort 0` and proof-of-work defences, nothing is published on the host, and the address stays private (**100/100** `compose-guard`) |
 | **Management & Bots** | Portainer + Docker Compose | Stack orchestration plus 2 custom automation bots |
 
-### Self-Built Components (v1.5.0)
+### Self-Built Components (v1.6.0)
 
-| Project | Image | v1.5.0 Highlights |
+| Project | Image | v1.6.0 Highlights |
 | :--- | :--- | :--- |
-| [`compose-guard`](https://github.com/dev-profectus/compose-guard) | `ghcr.io/dev-profectus/compose-guard:1.5.0` | 27 CIS/CWE rules (`CG001–CG027`): shared mount propagation (CG026), `oom_kill_disable` (CG027), `/run` socket directories (CG005) and a YAML parser hardened against alias bombs, duplicate keys and UTF-16/32 |
-| [`log-sentinel`](https://github.com/dev-profectus/log-sentinel) | `ghcr.io/dev-profectus/log-sentinel:1.5.0` | Hardened parser and API: nested JSON, `NaN` timestamps and non-ASCII API keys no longer abort analysis; Markdown-injection-safe reports, security headers and CLI exit `2` on I/O errors |
-| [`homelab-cockpit`](https://github.com/dev-profectus/homelab-cockpit) | `ghcr.io/dev-profectus/homelab-cockpit:1.5.0` | `GET /api/summary.md` briefing, robust snapshot handling (`NaN`, nested, oversized or future-dated), security headers and UI request timeouts |
-| [`btc-fee-light`](https://github.com/dev-profectus/btc-fee-light) | `ghcr.io/dev-profectus/btc-fee-light:1.5.0` | Conditional badge requests (`ETag`/`304`, `HEAD`), hardened upstream client (nested, oversized, dripping or absurd replies fall back) and security headers |
+| [`compose-guard`](https://github.com/dev-profectus/compose-guard) | `ghcr.io/dev-profectus/compose-guard:1.6.0` | 33 CIS/CWE rules (`CG001–CG033`): engine API socket (CG031), device cgroup rules (CG032), privileged lifecycle hooks (CG033), engine data mounts (CG030) and `privileged: "true"` as a string |
+| [`log-sentinel`](https://github.com/dev-profectus/log-sentinel) | `ghcr.io/dev-profectus/log-sentinel:1.6.0` | 15 SIEM rules (`LS001–LS015`): web path enumeration, served secrets, root SSH logins and cloud-metadata SSRF, with wider injection detection |
+| [`homelab-cockpit`](https://github.com/dev-profectus/homelab-cockpit) | `ghcr.io/dev-profectus/homelab-cockpit:1.6.0` | Degraded states say so (failed refresh, damaged snapshot values, mistyped service URL) and the Wake-on-LAN token throttle holds under parallel guesses |
+| [`btc-fee-light`](https://github.com/dev-profectus/btc-fee-light) | `ghcr.io/dev-profectus/btc-fee-light:1.6.0` | No more green light on placeholder fees: the page and badge say there is no data, and a lost connection is shown |
 
 ---
 
@@ -179,7 +179,7 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 
 ## Highlight 5: Self-Hosted Mini-SOC (`log-sentinel` + Incremental Shipper)
 
-* **Hardened SIEM Container ([`Compose`](scripts/log-sentinel/docker-compose.example.yml)):** Runs [`ghcr.io/dev-profectus/log-sentinel:1.5.0`](https://github.com/dev-profectus/log-sentinel) bound strictly to `127.0.0.1:8095` behind a Caddy `remote_ip` allowlist (`read_only: true`, `tmpfs: [/tmp:noexec,nosuid]`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit: 256m`, `pids_limit: 128` — **100/100** on `compose-guard` 1.5.0), monitored 24/7 by Uptime Kuma.
+* **Hardened SIEM Container ([`Compose`](scripts/log-sentinel/docker-compose.example.yml)):** Runs [`ghcr.io/dev-profectus/log-sentinel:1.6.0`](https://github.com/dev-profectus/log-sentinel) bound strictly to `127.0.0.1:8095` behind a Caddy `remote_ip` allowlist (`read_only: true`, `tmpfs: [/tmp:noexec,nosuid]`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit: 256m`, `pids_limit: 128` — **100/100** on `compose-guard` 1.5.0), monitored 24/7 by Uptime Kuma.
 * **Zero-Noise Incremental Shipper ([`scripts/log-sentinel-shipper.py`](scripts/log-sentinel-shipper.py)):** Triggered every 5 minutes by a hardened `systemd` timer (`ProtectSystem=strict`, `NoNewPrivileges=true`). Tracks file `inode` + byte offsets across `logrotate`, runs fast deterministic analysis (`use_ai: false`) first, and only invokes local Ollama (`llama3.2:3b`) + private Telegram alerts on new `HIGH`/`CRITICAL` findings outside a 1-hour cooldown.
 
 ---

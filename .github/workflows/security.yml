@@ -101,8 +101,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # compose-guard 1.5.0 adds CG026 (shared mount propagation) and CG027 (oom_kill_disable).
+      # 1.6.0 adds CG028-CG033 (cgroup parent, SSH port, engine data, API socket, devices, hooks).
       - name: Run compose-guard on Compose templates
         run: |
           docker run --rm -v "${{ github.workspace }}/scripts:/scan:ro" \
-            ghcr.io/dev-profectus/compose-guard:1.5.0 \
+            ghcr.io/dev-profectus/compose-guard:1.6.0 \
             /scan --ignore CG002 --fail-on high
