@@ -313,3 +313,26 @@ class GitStateTests(VaultTest):
         self.note("a.md", "- fine\n")
         self.assertEqual(self.snap()[0], 0)
         self.assertEqual(self.git("show", "--name-only", "--format=").split(), ["a.md"])
+
+
+class ByteOrderMarkTests(VaultTest):
+    """Windows editors, and PowerShell 5.1, save UTF-8 with a byte order mark."""
+
+    BOM = "\ufeff".encode()
+
+    def test_note_with_a_byte_order_mark_keeps_its_frontmatter(self) -> None:
+        (self.vault / "bom.md").write_bytes(self.BOM + (HEADER + "- fine\n").encode())
+        self.assertEqual(self.rules(), [])
+
+    def test_note_with_a_byte_order_mark_is_still_scanned(self) -> None:
+        (self.vault / "bom.md").write_bytes(self.BOM + (HEADER + f"- {EMAIL}\n").encode())
+        self.assertEqual(self.rules(), ["BS101"])
+
+    def test_first_term_of_a_deny_list_with_a_byte_order_mark_matches(self) -> None:
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        deny = Path(outside.name) / "deny.txt"
+        deny.write_bytes(self.BOM + b"privateterm\n")
+        self.note("a.md", "- mentions privateterm here\n")
+        self.assertEqual(self.rules(denylist=bs.load_denylist(deny)), ["BS107"])
+

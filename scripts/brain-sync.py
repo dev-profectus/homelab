@@ -112,7 +112,8 @@ def load_denylist(path: Path | None) -> list[str]:
     if path is None:
         return []
     terms = []
-    for raw in path.read_text(encoding="utf-8").splitlines():
+    # utf-8-sig: a byte order mark would otherwise become part of the first term.
+    for raw in path.read_text(encoding="utf-8-sig").splitlines():
         term = raw.strip()
         if term and not term.startswith("#"):
             terms.append(term.casefold())
@@ -214,7 +215,7 @@ def lint_note(
         limit = MAX_NOTE_BYTES // (1024 * 1024)
         return [Finding("BS006", rel, 0, f"larger than {limit} MiB; not linted")]
     try:
-        text = raw.decode("utf-8")  # splitlines() below handles CRLF and CR
+        text = raw.decode("utf-8-sig")  # splitlines() below handles CRLF and CR
     except UnicodeDecodeError:
         return [Finding("BS000", rel, 0, "not valid UTF-8")]
     lines = text.splitlines()
