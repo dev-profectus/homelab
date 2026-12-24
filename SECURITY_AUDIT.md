@@ -3,8 +3,8 @@
 Internal red-team review of the host scripts, the Ansible roles and the Compose templates, starting from version 1.6.0. It looked for
 injection, link and race problems in `brain-sync`, ways to hide from the log shipper, resource exhaustion, permissions and leaks.
 
-**Versions up to and including 1.6.0 are affected by the findings below.** They are fixed on `main` and will be part of the next
-release, with tests that fail without the fix. A host changes only when the scripts and units are installed on it again.
+**Versions up to and including 1.6.0 are affected by the findings below.** They are fixed in 1.6.1,
+with tests that fail without the fix. A host changes only when the scripts and units are installed on it again.
 
 | Id | Severity | Finding | Fix |
 | :- | :------: | :------ | :-- |

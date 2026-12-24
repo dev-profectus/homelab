@@ -4,6 +4,8 @@ All notable changes to this homelab IaC and template repository are documented h
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-24
+
 ### Security
 Findings of the internal review in [SECURITY_AUDIT.md](SECURITY_AUDIT.md). The scripts and units on a host change only when they are installed again.
 - **H1, log shipper:** noise in one log, a rotation or a very large request could keep an attack from being analysed. Every log has its own share, lines are never split, rotated logs are finished, and what cannot be read is an alert. All alerts reach Telegram, in several messages when needed.
@@ -16,6 +18,7 @@ Findings of the internal review in [SECURITY_AUDIT.md](SECURITY_AUDIT.md). The s
 ### Changed
 - **Before updating the monitoring stack**, create the folder: `mkdir /data/.beszel` (the Ansible role does it).
 - **Caddy template:** rolled access logs stay uncompressed (`roll_uncompressed`), so that the shipper can finish them, and 10 are kept.
+- **Self-built images and CI:** templates and documentation use the `1.6.1` images, which fix the findings of the same review in each project; CI scans them with `compose-guard` 1.6.1 (34 rules).
 - **`brain-sync`** refuses a vault that uses Git filters (Git LFS, for example) or has another repository inside.
 
 ## [1.6.0] - 2026-12-24

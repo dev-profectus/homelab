@@ -37,7 +37,7 @@ flowchart TB
             OW["Open WebUI + Ollama (CPU)"]
             WOL["Custom Python WoL Proxy"]
             MON["Uptime Kuma v2 + Beszel<br/>Unix Socket Metrics & TLS/Backup Checks<br/>via read-only docker-socket-proxy"]
-            SOC["log-sentinel Mini-SIEM + Shipper<br/>LS001–LS011 (SSH/UFW/Caddy/AdGuard) + SARIF &amp; HTML"]
+            SOC["log-sentinel Mini-SIEM + Shipper<br/>LS001–LS015 (SSH/UFW/Caddy/AdGuard) + SARIF &amp; HTML"]
             CP["Homelab Cockpit (FastAPI + React)<br/>Zero docker.sock | Authenticated WoL<br/>Sorting, Compact View &amp; Shortcuts"]
             VW["Vaultwarden (Argon2id + FIDO2)<br/>Self-Hosted Password Vault"]
             FEES["btc-fee-light (FastAPI)<br/>Bitcoin Fee Traffic Light + SVG Badge<br/>P2WPKH / P2TR / P2SH Calculator"]
@@ -99,7 +99,7 @@ flowchart TB
 | :--- | :--- | :--- |
 | **Reverse Proxy & TLS** | Caddy (`caddy-dns/cloudflare`) | Internal HTTP/2 & HTTP/3 wildcard HTTPS via Let's Encrypt DNS-01 (zero WAN ports) |
 | **Observability & Alerts** | Uptime Kuma v2 + Beszel | Service/TLS monitoring, backup heartbeats, CPU/RAM/thermal/battery metrics & Telegram alerts |
-| **Mini-SOC & SIEM** | [log-sentinel](https://github.com/dev-profectus/log-sentinel) + Shipper | Hardened FastAPI Mini-SIEM (LS001–LS011, MITRE/NIS2: sensitive-path probing, DNS tunneling, web exploit payloads, 5xx bursts, OpenSSH 9.8+, SARIF 2.1.0 & HTML reports, per-rule metrics) with incremental 5-min host shipper, local Ollama triage & Telegram alerts |
+| **Mini-SOC & SIEM** | [log-sentinel](https://github.com/dev-profectus/log-sentinel) + Shipper | Hardened FastAPI Mini-SIEM (LS001–LS015, MITRE/NIS2: sensitive-path probing, DNS tunneling, web exploit payloads, 5xx bursts, OpenSSH 9.8+, SARIF 2.1.0 & HTML reports, per-rule metrics) with incremental 5-min host shipper, local Ollama triage & Telegram alerts |
 | **Network & DNS** | AdGuard Home | Network-wide ad/tracker blocking (IPv4 + IPv6 Link-Local DNS, Quad9 DoH) & local DNS rewrites |
 | **Remote Access** | Tailscale + Nebula | Private WireGuard Subnet Router + Split DNS (personal devices) & isolated Nebula mesh (Minecraft) |
 | **Local AI** | Open WebUI + Ollama | Unified PWA chat UI backed by both 24/7 CPU models and on-demand RTX 3080 models |
@@ -113,14 +113,14 @@ flowchart TB
 | **Onion Relay** | `verochat-relay-onion` + `verochat-tor` ([template](scripts/verochat-onion/docker-compose.example.yml) / [`torrc`](scripts/verochat-onion/torrc)) | A second, separate relay reachable only as a Tor v3 onion service: it sits on an `internal` network with no route out, Tor runs with `SocksPort 0` and proof-of-work defences, nothing is published on the host, and the address stays private (**100/100** `compose-guard`) |
 | **Management & Bots** | Portainer + Docker Compose | Stack orchestration plus 2 custom automation bots |
 
-### Self-Built Components (v1.6.0)
+### Self-Built Components (v1.6.1)
 
-| Project | Image | v1.6.0 Highlights |
+| Project | Image | v1.6.1 Highlights |
 | :--- | :--- | :--- |
-| [`compose-guard`](https://github.com/dev-profectus/compose-guard) | `ghcr.io/dev-profectus/compose-guard:1.6.0` | 33 CIS/CWE rules (`CG001–CG033`): engine API socket (CG031), device cgroup rules (CG032), privileged lifecycle hooks (CG033), engine data mounts (CG030) and `privileged: "true"` as a string |
-| [`log-sentinel`](https://github.com/dev-profectus/log-sentinel) | `ghcr.io/dev-profectus/log-sentinel:1.6.0` | 15 SIEM rules (`LS001–LS015`): web path enumeration, served secrets, root SSH logins and cloud-metadata SSRF, with wider injection detection |
-| [`homelab-cockpit`](https://github.com/dev-profectus/homelab-cockpit) | `ghcr.io/dev-profectus/homelab-cockpit:1.6.0` | Degraded states say so (failed refresh, damaged snapshot values, mistyped service URL) and the Wake-on-LAN token throttle holds under parallel guesses |
-| [`btc-fee-light`](https://github.com/dev-profectus/btc-fee-light) | `ghcr.io/dev-profectus/btc-fee-light:1.6.0` | No more green light on placeholder fees: the page and badge say there is no data, and a lost connection is shown |
+| [`compose-guard`](https://github.com/dev-profectus/compose-guard) | `ghcr.io/dev-profectus/compose-guard:1.6.1` | 34 CIS/CWE rules (`CG001–CG034`): defaults in `${VAR:-…}`, `jobs`, `pre_start` steps and host paths behind volumes, configs and secrets are judged like the plain setting, and files outside the scan are reported (CG034) |
+| [`log-sentinel`](https://github.com/dev-profectus/log-sentinel) | `ghcr.io/dev-profectus/log-sentinel:1.6.1` | 15 SIEM rules (`LS001–LS015`): a request can no longer hide behind long lines, special characters or padded paths, forged events do not count, and the API checks key and size before it reads a body |
+| [`homelab-cockpit`](https://github.com/dev-profectus/homelab-cockpit) | `ghcr.io/dev-profectus/homelab-cockpit:1.6.1` | Security release: one live reading is shared by all concurrent requests, absurd figures in a snapshot do no harm, and the example action token is refused |
+| [`btc-fee-light`](https://github.com/dev-profectus/btc-fee-light) | `ghcr.io/dev-profectus/btc-fee-light:1.6.1` | Security release: one deadline covers the whole reply of the fee server, and the health check answers while requests wait for the first fees |
 
 ---
 
@@ -149,7 +149,7 @@ flowchart TB
 * **Observability & Automated Alerting ([`Compose`](scripts/monitoring/docker-compose.example.yml)):**
   * **Beszel + Agent** communicate over a local **Unix socket** (zero extra TCP ports exposed), tracking CPU, RAM, `/`, `/data`, thermals, containers, and battery/UPS status.
   * **Uptime Kuma v2** (bound to `127.0.0.1`) monitors all HTTPS endpoints, TLS certificate expiry, and daily backup heartbeats — firing instant alerts to a private **Telegram** bot.
-* **Process, Capability & `tmpfs` Hardening:** Every Compose template sets `pids_limit` (fork-bomb protection), `cap_drop: [ALL]` (re-adding only `NET_BIND_SERVICE` for Caddy and `CHOWN`/`SETUID`/`SETGID` for Uptime Kuma's privilege-dropping entrypoint), and explicit `noexec,nosuid` flags on every `tmpfs` mount — zero `CG018`–`CG033` findings on `compose-guard` 1.6.0.
+* **Process, Capability & `tmpfs` Hardening:** Every Compose template sets `pids_limit` (fork-bomb protection), `cap_drop: [ALL]` (re-adding only `NET_BIND_SERVICE` for Caddy and `CHOWN`/`SETUID`/`SETGID` for Uptime Kuma's privilege-dropping entrypoint), and explicit `noexec,nosuid` flags on every `tmpfs` mount — zero `CG018`–`CG034` findings on `compose-guard` 1.6.1.
 * **CPU Limits & Log Rotation:** Every Compose template sets `cpus` and `json-file` rotation (3 × 10 MB). Every template has a `healthcheck`, and every root filesystem is `read_only` except the Docker socket proxy's, an accepted risk recorded in `scripts/.compose-guard.yml`.
 
 ---
@@ -180,7 +180,7 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 
 ## Highlight 5: Self-Hosted Mini-SOC (`log-sentinel` + Incremental Shipper)
 
-* **Hardened SIEM Container ([`Compose`](scripts/log-sentinel/docker-compose.example.yml)):** Runs [`ghcr.io/dev-profectus/log-sentinel:1.6.0`](https://github.com/dev-profectus/log-sentinel) bound strictly to `127.0.0.1:8095` behind a Caddy `remote_ip` allowlist (`read_only: true`, `tmpfs: [/tmp:noexec,nosuid]`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit: 256m`, `pids_limit: 128` — **100/100** on `compose-guard` 1.6.0), monitored 24/7 by Uptime Kuma.
+* **Hardened SIEM Container ([`Compose`](scripts/log-sentinel/docker-compose.example.yml)):** Runs [`ghcr.io/dev-profectus/log-sentinel:1.6.1`](https://github.com/dev-profectus/log-sentinel) bound strictly to `127.0.0.1:8095` behind a Caddy `remote_ip` allowlist (`read_only: true`, `tmpfs: [/tmp:noexec,nosuid]`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit: 256m`, `pids_limit: 128` — **100/100** on `compose-guard` 1.6.1), monitored 24/7 by Uptime Kuma.
 * **Zero-Noise Incremental Shipper ([`scripts/log-sentinel-shipper.py`](scripts/log-sentinel-shipper.py)):** Triggered every 5 minutes by a hardened `systemd` timer (`ProtectSystem=strict`, `NoNewPrivileges=true`). Tracks file `inode` + byte offsets and finishes a rotated log before the new one, gives every log its own share of a batch, never splits a line, and reports what it could not read as an alert. It runs fast deterministic analysis (`use_ai: false`) first, and only invokes local Ollama (`llama3.2:3b`) + private Telegram alerts on new `HIGH`/`CRITICAL` findings outside a 1-hour cooldown.
 
 ---
@@ -202,7 +202,7 @@ A Markdown vault on the Samba share is the shared memory of the people and AI co
 * **Docker vs. UFW Monitoring Gotcha:** When `uptime-kuma` runs inside a Docker bridge network and probes internal Caddy HTTPS endpoints, `ufw` drops packets from `172.16.0.0/12` to host port `443` unless explicitly allowed.
 * **Docker Port Publishing Bypasses UFW:** Ports published as `"9000:9000"` are inserted by Docker into the `nat`/`DOCKER` chains *before* `ufw`'s filter rules, so a `ufw allow from <trusted-ip> to any port 9000` rule does **not** restrict them. Services that sit behind Caddy must publish on loopback only (`"127.0.0.1:9000:9000"`) and rely on Caddy's `remote_ip` allowlist; anything that genuinely needs LAN exposure needs explicit `DOCKER-USER` chain rules ([loopback binding guide](docs/loopback-binding.md), verified with `ss -tlnp`).
 * **Container `.env` Rotation Pitfall:** Running `docker restart` does **not** reload updated `.env` values in Docker Compose — token rotation always requires `docker compose up -d --force-recreate`.
-* **DevSecOps Self-Audit:** Every push runs **6 automated checks** (`Gitleaks`, `Bandit`, `ShellCheck`, `Trivy`, `Ansible Syntax Check`, and my own [`compose-guard`](https://github.com/dev-profectus/compose-guard) 1.6.0 container image with 33 rules, `CG001–CG033`) with `contents: read` least privilege, plus stdlib unit tests for the host scripts (`brain-sync`).
+* **DevSecOps Self-Audit:** Every push runs **6 automated checks** (`Gitleaks`, `Bandit`, `ShellCheck`, `Trivy`, `Ansible Syntax Check`, and my own [`compose-guard`](https://github.com/dev-profectus/compose-guard) 1.6.1 container image with 34 rules, `CG001–CG034`) with `contents: read` least privilege, plus stdlib unit tests for the host scripts (`brain-sync`, log shipper, Wake-on-LAN proxy, backup).
 
 ---
 
