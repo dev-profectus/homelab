@@ -148,7 +148,7 @@ flowchart TB
 * **Observability & Automated Alerting ([`Compose`](scripts/monitoring/docker-compose.example.yml)):**
   * **Beszel + Agent** communicate over a local **Unix socket** (zero extra TCP ports exposed), tracking CPU, RAM, `/`, `/data`, thermals, containers, and battery/UPS status.
   * **Uptime Kuma v2** (bound to `127.0.0.1`) monitors all HTTPS endpoints, TLS certificate expiry, and daily backup heartbeats — firing instant alerts to a private **Telegram** bot.
-* **Process, Capability & `tmpfs` Hardening:** Every Compose template sets `pids_limit` (fork-bomb protection), `cap_drop: [ALL]` (re-adding only `NET_BIND_SERVICE` for Caddy and `CHOWN`/`SETUID`/`SETGID` for Uptime Kuma's privilege-dropping entrypoint), and explicit `noexec,nosuid` flags on every `tmpfs` mount — zero `CG018`–`CG027` findings on `compose-guard` 1.5.0.
+* **Process, Capability & `tmpfs` Hardening:** Every Compose template sets `pids_limit` (fork-bomb protection), `cap_drop: [ALL]` (re-adding only `NET_BIND_SERVICE` for Caddy and `CHOWN`/`SETUID`/`SETGID` for Uptime Kuma's privilege-dropping entrypoint), and explicit `noexec,nosuid` flags on every `tmpfs` mount — zero `CG018`–`CG033` findings on `compose-guard` 1.6.0.
 * **CPU Limits & Log Rotation:** Every Compose template sets `cpus` and `json-file` rotation (3 × 10 MB). Every template has a `healthcheck`, and every root filesystem is `read_only` except the Docker socket proxy's, an accepted risk recorded in `scripts/.compose-guard.yml`.
 
 ---
@@ -179,7 +179,7 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 
 ## Highlight 5: Self-Hosted Mini-SOC (`log-sentinel` + Incremental Shipper)
 
-* **Hardened SIEM Container ([`Compose`](scripts/log-sentinel/docker-compose.example.yml)):** Runs [`ghcr.io/dev-profectus/log-sentinel:1.6.0`](https://github.com/dev-profectus/log-sentinel) bound strictly to `127.0.0.1:8095` behind a Caddy `remote_ip` allowlist (`read_only: true`, `tmpfs: [/tmp:noexec,nosuid]`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit: 256m`, `pids_limit: 128` — **100/100** on `compose-guard` 1.5.0), monitored 24/7 by Uptime Kuma.
+* **Hardened SIEM Container ([`Compose`](scripts/log-sentinel/docker-compose.example.yml)):** Runs [`ghcr.io/dev-profectus/log-sentinel:1.6.0`](https://github.com/dev-profectus/log-sentinel) bound strictly to `127.0.0.1:8095` behind a Caddy `remote_ip` allowlist (`read_only: true`, `tmpfs: [/tmp:noexec,nosuid]`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit: 256m`, `pids_limit: 128` — **100/100** on `compose-guard` 1.6.0), monitored 24/7 by Uptime Kuma.
 * **Zero-Noise Incremental Shipper ([`scripts/log-sentinel-shipper.py`](scripts/log-sentinel-shipper.py)):** Triggered every 5 minutes by a hardened `systemd` timer (`ProtectSystem=strict`, `NoNewPrivileges=true`). Tracks file `inode` + byte offsets across `logrotate`, runs fast deterministic analysis (`use_ai: false`) first, and only invokes local Ollama (`llama3.2:3b`) + private Telegram alerts on new `HIGH`/`CRITICAL` findings outside a 1-hour cooldown.
 
 ---
@@ -201,7 +201,7 @@ A Markdown vault on the Samba share is the shared memory of the people and AI co
 * **Docker vs. UFW Monitoring Gotcha:** When `uptime-kuma` runs inside a Docker bridge network and probes internal Caddy HTTPS endpoints, `ufw` drops packets from `172.16.0.0/12` to host port `443` unless explicitly allowed.
 * **Docker Port Publishing Bypasses UFW:** Ports published as `"9000:9000"` are inserted by Docker into the `nat`/`DOCKER` chains *before* `ufw`'s filter rules, so a `ufw allow from <trusted-ip> to any port 9000` rule does **not** restrict them. Services that sit behind Caddy must publish on loopback only (`"127.0.0.1:9000:9000"`) and rely on Caddy's `remote_ip` allowlist; anything that genuinely needs LAN exposure needs explicit `DOCKER-USER` chain rules ([loopback binding guide](docs/loopback-binding.md), verified with `ss -tlnp`).
 * **Container `.env` Rotation Pitfall:** Running `docker restart` does **not** reload updated `.env` values in Docker Compose — token rotation always requires `docker compose up -d --force-recreate`.
-* **DevSecOps Self-Audit:** Every push runs **6 automated checks** (`Gitleaks`, `Bandit`, `ShellCheck`, `Trivy`, `Ansible Syntax Check`, and my own [`compose-guard`](https://github.com/dev-profectus/compose-guard) 1.5.0 container image with 27 rules, `CG001–CG027`) with `contents: read` least privilege, plus stdlib unit tests for the host scripts (`brain-sync`).
+* **DevSecOps Self-Audit:** Every push runs **6 automated checks** (`Gitleaks`, `Bandit`, `ShellCheck`, `Trivy`, `Ansible Syntax Check`, and my own [`compose-guard`](https://github.com/dev-profectus/compose-guard) 1.6.0 container image with 33 rules, `CG001–CG033`) with `contents: read` least privilege, plus stdlib unit tests for the host scripts (`brain-sync`).
 
 ---
 
