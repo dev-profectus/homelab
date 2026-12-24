@@ -18,6 +18,10 @@ BROADCAST_IP = os.getenv("WOL_BROADCAST_IP", "192.168.1.255")
 CACHE_DIR = os.getenv("WOL_CACHE_DIR", "/var/lib/ollama-wol-proxy")
 WOL_TIMEOUT_SEC = int(os.getenv("WOL_TIMEOUT_SEC", "90"))
 MAX_BODY_BYTES = int(os.getenv("WOL_MAX_BODY_BYTES", str(64 * 1024 * 1024)))
+# Requests with a body, or that may wake the GPU host, served at the same time.
+MAX_REQUESTS = int(os.getenv("WOL_MAX_REQUESTS", "8"))
+SLOT_WAIT_SEC = 30
+UPLOAD_TIMEOUT_SEC = 120
 
 WAKE_PREFIXES = ("/api/chat", "/api/generate", "/api/embed", "/api/embeddings", "/api/pull", "/v1/")
 HOP_BY_HOP = {
@@ -26,6 +30,8 @@ HOP_BY_HOP = {
 }
 
 wol_lock = threading.Lock()
+wol_failed_at = float("-inf")
+slots = threading.BoundedSemaphore(MAX_REQUESTS)
 
 
 def target_is_up(timeout=1.5):
@@ -37,20 +43,29 @@ def target_is_up(timeout=1.5):
 
 
 def wake_and_wait():
+    global wol_failed_at
+    arrived = time.monotonic()
     if target_is_up():
         return True
     with wol_lock:
+        # The request before this one waited the whole time for nothing: do not start over.
+        if wol_failed_at >= arrived:
+            return False
         if target_is_up():
             return True
-        deadline = time.time() + WOL_TIMEOUT_SEC
-        last_sent = 0.0
-        while time.time() < deadline:
-            if time.time() - last_sent >= 10.0:
-                subprocess.run(["wakeonlan", "-i", BROADCAST_IP, TARGET_MAC], check=False, timeout=5)
-                last_sent = time.time()
+        deadline = time.monotonic() + WOL_TIMEOUT_SEC
+        last_sent = float("-inf")
+        while time.monotonic() < deadline:
+            if time.monotonic() - last_sent >= 10.0:
+                try:
+                    subprocess.run(["wakeonlan", "-i", BROADCAST_IP, TARGET_MAC], check=False, timeout=5)
+                except (OSError, subprocess.TimeoutExpired) as exc:
+                    print(f"wakeonlan failed: {type(exc).__name__}", flush=True)
+                last_sent = time.monotonic()
             if target_is_up(timeout=1.5):
                 return True
             time.sleep(2.0)
+        wol_failed_at = time.monotonic()
         return False
 
 
@@ -72,6 +87,7 @@ def load_cache(name, default_bytes):
 
 class OllamaWoLHandler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    timeout = 30  # seconds without a byte from the client, or without it taking one
 
     def send_json_bytes(self, status, data, content_type="application/json"):
         self.send_response(status)
@@ -82,6 +98,19 @@ class OllamaWoLHandler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
         self.wfile.flush()
 
+    def read_body(self, length):
+        """Read the body as it comes; None if the client stops before the end."""
+        body = bytearray()
+        deadline = time.monotonic() + UPLOAD_TIMEOUT_SEC
+        while len(body) < length:
+            chunk = self.rfile.read1(min(65536, length - len(body)))
+            if not chunk:
+                return None
+            body += chunk
+            if time.monotonic() > deadline:
+                raise TimeoutError("upload took too long")  # http.server closes the connection
+        return body
+
     def handle_request(self):
         try:
             length = int(self.headers.get("Content-Length", "0") or "0")
@@ -91,10 +120,21 @@ class OllamaWoLHandler(http.server.BaseHTTPRequestHandler):
             return self.send_json_bytes(400, b'{"error":"Negative Content-Length header"}')
         if length > MAX_BODY_BYTES:
             return self.send_json_bytes(413, b'{"error":"Request payload too large"}')
-        body = self.rfile.read(length) if length > 0 else None
-        path = self.path
-        should_wake = any(path.startswith(p) for p in WAKE_PREFIXES)
+        should_wake = any(self.path.startswith(p) for p in WAKE_PREFIXES)
+        if not length and not should_wake:
+            return self.forward(None, should_wake)
+        if not slots.acquire(timeout=SLOT_WAIT_SEC):
+            return self.send_json_bytes(503, b'{"error":"Too many requests at the same time"}')
+        try:
+            body = self.read_body(length) if length else None
+            if length and body is None:
+                return self.send_json_bytes(400, b'{"error":"Incomplete request body"}')
+            return self.forward(body, should_wake)
+        finally:
+            slots.release()
 
+    def forward(self, body, should_wake):
+        path = self.path
         if not target_is_up():
             if not should_wake:
                 if path.startswith("/api/tags"):

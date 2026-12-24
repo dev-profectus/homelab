@@ -18,5 +18,28 @@ ExecStart=/usr/bin/python3 /usr/local/sbin/ollama-wol-proxy.py
 Restart=on-failure
 RestartSec=5
 
+# Containers on the Docker bridge can reach this port: no root, and a ceiling for what they use.
+User={{ wol_proxy_user }}
+Group={{ wol_proxy_user }}
+MemoryMax=768M
+TasksMax=128
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ReadWritePaths={{ wol_cache_dir }}
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+
 [Install]
 WantedBy=multi-user.target

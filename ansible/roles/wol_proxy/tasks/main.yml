@@ -7,12 +7,20 @@
     state: present
     update_cache: true
 
+- name: Create the account that runs the WoL proxy
+  ansible.builtin.user:
+    name: "{{ wol_proxy_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ wol_cache_dir }}"
+    create_home: false
+
 - name: Ensure WoL proxy cache directory exists
   ansible.builtin.file:
     path: "{{ wol_cache_dir }}"
     state: directory
-    owner: root
-    group: root
+    owner: "{{ wol_proxy_user }}"
+    group: "{{ wol_proxy_user }}"
     mode: "0755"
 
 - name: Deploy manual Wake-on-LAN helper script
