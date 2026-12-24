@@ -14,16 +14,29 @@ RESTIC_OPTS=(
 )
 
 install -d -m 0700 -o root -g root /data/backups
-if docker ps --format '{{.Names}}' | grep -qx 'nextcloud-db'; then
-  docker exec nextcloud-db sh -c '
+failed=0
+fail() {
+  echo "[ERROR] $*" >&2
+  failed=1
+}
+
+# 'ps -a': a database whose container is stopped is missing from the backup, not absent.
+if ! containers=$(docker ps -a --format '{{.Names}}'); then
+  fail "docker does not answer: no dump of nextcloud-db"
+elif grep -Fqx 'nextcloud-db' <<< "$containers"; then
+  if docker exec nextcloud-db sh -c '
     DUMP_BIN=$(command -v mariadb-dump || command -v mysqldump)
     # Password via environment (MYSQL_PWD), never in argv (visible in host ps).
     MYSQL_PWD="${MARIADB_ROOT_PASSWORD:-${MYSQL_ROOT_PASSWORD:-}}"
     export MYSQL_PWD
     "$DUMP_BIN" --single-transaction --quick -uroot --all-databases
-  ' | gzip -c > /data/backups/nextcloud-db.sql.gz.tmp
-  mv /data/backups/nextcloud-db.sql.gz.tmp /data/backups/nextcloud-db.sql.gz
-  chmod 600 /data/backups/nextcloud-db.sql.gz
+  ' | gzip -c > /data/backups/nextcloud-db.sql.gz.tmp; then
+    mv /data/backups/nextcloud-db.sql.gz.tmp /data/backups/nextcloud-db.sql.gz
+    chmod 600 /data/backups/nextcloud-db.sql.gz
+  else
+    rm -f /data/backups/nextcloud-db.sql.gz.tmp
+    fail "no dump of nextcloud-db: is its container running?"
+  fi
 fi
 
 if [ -f /data/appdata/vaultwarden/data/db.sqlite3 ]; then
@@ -48,6 +61,11 @@ restic "${RESTIC_OPTS[@]}" backup \
 
 restic "${RESTIC_OPTS[@]}" forget --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --prune
 restic "${RESTIC_OPTS[@]}" check
+
+# The files are safe by now, but a backup without one of the databases is not a success.
+if [ "$failed" -ne 0 ]; then
+  exit 1
+fi
 
 # Push heartbeat to Uptime Kuma only when backup + integrity check succeed
 if [ -f /root/.config/restic/kuma-push-url ]; then

@@ -15,16 +15,29 @@ RESTIC_OPTS=(
 )
 
 install -d -m 0700 -o root -g root "{{ backup_data_root }}/backups"
-if docker ps --format '{{ '{{.Names}}' }}' | grep -qx '{{ nextcloud_db_container_name }}'; then
-  docker exec {{ nextcloud_db_container_name }} sh -c '
+failed=0
+fail() {
+  echo "[ERROR] $*" >&2
+  failed=1
+}
+
+# 'ps -a': a database whose container is stopped is missing from the backup, not absent.
+if ! containers=$(docker ps -a --format '{{ '{{.Names}}' }}'); then
+  fail "docker does not answer: no dump of {{ nextcloud_db_container_name }}"
+elif grep -Fqx '{{ nextcloud_db_container_name }}' <<< "$containers"; then
+  if docker exec {{ nextcloud_db_container_name }} sh -c '
     DUMP_BIN=$(command -v mariadb-dump || command -v mysqldump)
     # Password via environment (MYSQL_PWD), never in argv (visible in host ps).
     MYSQL_PWD="${MARIADB_ROOT_PASSWORD:-${MYSQL_ROOT_PASSWORD:-}}"
     export MYSQL_PWD
     "$DUMP_BIN" --single-transaction --quick -uroot --all-databases
-  ' | gzip -c > "{{ backup_data_root }}/backups/nextcloud-db.sql.gz.tmp"
-  mv "{{ backup_data_root }}/backups/nextcloud-db.sql.gz.tmp" "{{ backup_data_root }}/backups/nextcloud-db.sql.gz"
-  chmod 600 "{{ backup_data_root }}/backups/nextcloud-db.sql.gz"
+  ' | gzip -c > "{{ backup_data_root }}/backups/nextcloud-db.sql.gz.tmp"; then
+    mv "{{ backup_data_root }}/backups/nextcloud-db.sql.gz.tmp" "{{ backup_data_root }}/backups/nextcloud-db.sql.gz"
+    chmod 600 "{{ backup_data_root }}/backups/nextcloud-db.sql.gz"
+  else
+    rm -f "{{ backup_data_root }}/backups/nextcloud-db.sql.gz.tmp"
+    fail "no dump of {{ nextcloud_db_container_name }}: is its container running?"
+  fi
 fi
 
 if [ -f "{{ backup_data_root }}/appdata/vaultwarden/data/db.sqlite3" ]; then
@@ -53,6 +66,11 @@ restic "${RESTIC_OPTS[@]}" forget \
   --keep-monthly {{ backup_keep_monthly }} \
   --prune
 restic "${RESTIC_OPTS[@]}" check
+
+# The files are safe by now, but a backup without one of the databases is not a success.
+if [ "$failed" -ne 0 ]; then
+  exit 1
+fi
 
 # Push heartbeat to Uptime Kuma strictly on full backup + integrity check success
 if [ -f /root/.config/restic/kuma-push-url ]; then
