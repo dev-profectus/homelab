@@ -4,7 +4,7 @@
 
 [![Security CI](https://github.com/dev-profectus/homelab/actions/workflows/security.yml/badge.svg)](https://github.com/dev-profectus/homelab/actions/workflows/security.yml)
 [![OS](https://img.shields.io/badge/Ubuntu-26.04_LTS-E95420?style=flat-square&logo=ubuntu&logoColor=white)](https://ubuntu.com/)
-[![Docker](https://img.shields.io/badge/Docker-21_Containers-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
+[![Docker](https://img.shields.io/badge/Docker-23_Containers-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
 [![Ansible](https://img.shields.io/badge/IaC-Ansible_5_Roles-EE0000?style=flat-square&logo=ansible&logoColor=white)](ansible/README.md)
 [![Caddy](https://img.shields.io/badge/TLS-Caddy_DNS--01_HTTPS-1F88C0?style=flat-square&logo=caddy&logoColor=white)](https://caddyserver.com/)
 [![Tailscale](https://img.shields.io/badge/VPN-Tailscale_WireGuard-4B32C3?style=flat-square&logo=tailscale&logoColor=white)](https://tailscale.com/)
@@ -43,6 +43,7 @@ flowchart TB
             FEES["btc-fee-light (FastAPI)<br/>Bitcoin Fee Traffic Light + SVG Badge<br/>P2WPKH / P2TR / P2SH Calculator"]
             Core["Nextcloud + MariaDB | Jellyfin<br/>Minecraft (Nebula Mesh) | Bots | Portainer"]
             SMB["Samba NAS"]
+            ONION["verochat relay as a Tor onion service<br/>internal network, no way out"]
             VLT["Shared Markdown Vault (people + AI agents)<br/>brain-sync.timer 15 min: OPSEC/Frontmatter/Wikilink Lint<br/>Local Git Snapshot only when clean (no push)"]
             BK["Restic + Rclone<br/>Daily 03:00 Encrypted Backup"]
         end
@@ -53,10 +54,12 @@ flowchart TB
         end
     end
 
+    Tor["Tor network"]
     Cloud["Cloud Storage (5 TB)<br/>Client-Side AES-256 Encrypted Snapshots"]
     TG["Private Telegram Bot<br/>Downtime, Thermal, Disk & UPS Battery Alerts"]
 
     Remote -->|"WireGuard Tunnel"| TS
+    ONION -.->|"Outbound only, from its Tor container"| Tor
     Router --- LAN
     TS --> CD
     CD --> OW
@@ -81,12 +84,12 @@ flowchart TB
 
 | Node | Hardware | Role |
 | :--- | :--- | :--- |
-| **Server (24/7)** | Intel i7-8750H (6C/12T), 16 GB RAM, 256 GB SSD (OS) + 1 TB HDD (Data) | Core services, Docker host (21 containers), NAS, DNS, Reverse Proxy, VPN |
+| **Server (24/7)** | Intel i7-8750H (6C/12T), 16 GB RAM, 256 GB SSD (OS) + 1 TB HDD (Data) | Core services, Docker host (23 containers), NAS, DNS, Reverse Proxy, VPN |
 | **GPU Workstation** | AMD Ryzen 5 5600X, 32 GB RAM, NVIDIA RTX 3080 (10 GB VRAM) | Development workstation + on-demand LLM inference |
 | **Mobile & Remote** | Ryzen 7 5800H Laptop, Flagship Phone (Wi-Fi 7 MLO), Tablet | Remote HTTPS PWAs & native apps via Tailscale Split DNS + SMB |
 
 * **Battery Protection & Built-In UPS:** A custom `systemd` unit pins `/sys/class/power_supply/BAT0/charge_control_end_threshold` to **60%** on every boot (bypassing the battery in AC idle at ~58%). Combined with Beszel's `< 40%` battery alert, the laptop battery doubles as a free **power-outage UPS** with Telegram alerting.
-* **Disk & Thermal Monitoring:** `smartmontools` (`smartd`) + Beszel (`hwmon`) track SMART health and temperatures continuously; CPU idles around **46 °C** with ~5 GB / 14 GB RAM used across 21 containers.
+* **Disk & Thermal Monitoring:** `smartmontools` (`smartd`) + Beszel (`hwmon`) track SMART health and temperatures continuously; CPU idles around **46 °C** with ~5 GB / 14 GB RAM used across 23 containers.
 
 ---
 
@@ -106,7 +109,8 @@ flowchart TB
 | **Control Panel** | [`homelab-cockpit`](https://github.com/dev-profectus/homelab-cockpit) | Full-stack FastAPI + React/TypeScript cockpit (zero `docker.sock`, SMART, Restic, AdGuard, GPU WoL, container search/filters/sorting, compact view, Copy MD & shortcuts help) |
 | **Password Vault** | Vaultwarden (Bitwarden) | Self-hosted Argon2id + 2FA/FIDO2 password vault (`SIGNUPS_ALLOWED=false`, `/admin` disabled, SQLite online backup) |
 | **Bitcoin Fee Monitor** | [`btc-fee-light`](https://github.com/dev-profectus/btc-fee-light) | Zero-jargon Bitcoin mempool fee traffic light in EUR/USD/sats (15-block trend, Native SegWit / Taproot (P2TR) / Nested SegWit consolidation, `/api/v1/estimate`, Telegram alerts, 100/100 `compose-guard`) |
-| **Private Messaging Relay** | `verochat-relay` + `verochat-ts` (Tailscale sidecar) | Relay of the private `verochat` end-to-end encrypted messenger (stores only sealed, fixed-size envelopes in memory, no request logs). Its own userspace Tailscale sidecar is the only way in: `tailscale serve` terminates HTTPS inside the sidecar's network namespace, Funnel is off and nothing is published on the host or the LAN; both containers are `read_only` with `cap_drop: [ALL]` |
+| **Private Messaging Relay** | `verochat-relay` + `verochat-ts` (Tailscale sidecar) | Relay of the private `verochat` end-to-end encrypted messenger (stores only sealed, fixed-size envelopes in memory, no request logs). Its own userspace Tailscale sidecar is the only way in: `tailscale serve` terminates HTTPS inside the sidecar's network namespace, Funnel is off and nothing is published on the host or the LAN; both containers are `read_only` with `cap_drop: [ALL]`. Its ceilings are raised to `VERO_MAX_REGISTRATIONS=131072` and `VERO_MAX_QUEUES=16384` |
+| **Onion Relay** | `verochat-relay-onion` + `verochat-tor` ([template](scripts/verochat-onion/docker-compose.example.yml) / [`torrc`](scripts/verochat-onion/torrc)) | A second, separate relay reachable only as a Tor v3 onion service: it sits on an `internal` network with no route out, Tor runs with `SocksPort 0` and proof-of-work defences, nothing is published on the host, and the address stays private (**100/100** `compose-guard`) |
 | **Management & Bots** | Portainer + Docker Compose | Stack orchestration plus 2 custom automation bots |
 
 ### Self-Built Components (v1.5.0)
@@ -187,13 +191,13 @@ A Markdown vault on the Samba share is the shared memory of the people and AI co
 * **Lint ([`scripts/brain-sync.py`](scripts/brain-sync.py), stdlib only):** required frontmatter keys and ISO `updated` dates, resolvable `[[wikilinks]]` and embeds, one fact per line (≤ 200 characters), and OPSEC rules that block e-mail, MAC, IPv6 and carrier-grade NAT addresses, private keys, API tokens and a private deny-list kept outside the vault. Findings show file, line and rule, never the leaked value.
 * **Snapshot:** only a clean vault is committed to its local Git repository, so every agent edit can be diffed and reverted; nothing is pushed.
 * **Sandboxed unit ([`systemd/brain-sync.service`](systemd/brain-sync.service) + [`.timer`](systemd/brain-sync.timer)):** every 15 minutes (`Persistent=true`), unprivileged account, `PrivateNetwork=true`, `ProtectSystem=strict` with write access to the vault only, empty capability set and `@system-service` syscall filter.
-* **Verified:** 44 stdlib `unittest` cases run in the Security CI; the [verification guide](docs/brain-sync.md#verification) covers `systemd-analyze verify`/`security`, a dry run and a negative test.
+* **Verified:** 49 stdlib `unittest` cases run in the Security CI; the [verification guide](docs/brain-sync.md#verification) covers `systemd-analyze verify`/`security`, a dry run and a negative test.
 
 ---
 
 ## Threat Model & Real-World Lessons Learned
 
-* **Zero WAN Attack Surface:** Instead of exposing ports `80`/`443`/`22` or a public VPN endpoint, all external access traverses WireGuard (Tailscale) with Split DNS while the public `*.lab` records at Cloudflare stay DNS-only and pinned to `127.0.0.1`.
+* **Zero WAN Attack Surface:** Instead of exposing ports `80`/`443`/`22` or a public VPN endpoint, access to the LAN traverses WireGuard (Tailscale) with Split DNS while the public `*.lab` records at Cloudflare stay DNS-only and pinned to `127.0.0.1`. The one service a stranger could reach is the onion relay, and only with its unpublished address: it opens no port and has no route to the LAN or the Internet.
 * **Docker vs. UFW Monitoring Gotcha:** When `uptime-kuma` runs inside a Docker bridge network and probes internal Caddy HTTPS endpoints, `ufw` drops packets from `172.16.0.0/12` to host port `443` unless explicitly allowed.
 * **Docker Port Publishing Bypasses UFW:** Ports published as `"9000:9000"` are inserted by Docker into the `nat`/`DOCKER` chains *before* `ufw`'s filter rules, so a `ufw allow from <trusted-ip> to any port 9000` rule does **not** restrict them. Services that sit behind Caddy must publish on loopback only (`"127.0.0.1:9000:9000"`) and rely on Caddy's `remote_ip` allowlist; anything that genuinely needs LAN exposure needs explicit `DOCKER-USER` chain rules ([loopback binding guide](docs/loopback-binding.md), verified with `ss -tlnp`).
 * **Container `.env` Rotation Pitfall:** Running `docker restart` does **not** reload updated `.env` values in Docker Compose — token rotation always requires `docker compose up -d --force-recreate`.
