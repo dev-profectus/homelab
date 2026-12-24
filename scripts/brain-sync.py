@@ -12,8 +12,10 @@ Sanitized homelab template (stdlib only, no network):
   in an optional deny-list file. Findings never echo the matched text.
 - Links: symlinks or junctions that point outside the vault (shown by Obsidian, never
   linted) are findings.
-- Snapshot: with ``--snapshot`` and no findings, ``git add -A`` and one local commit in
-  the vault repository. Nothing is ever pushed.
+- Snapshot: with ``--snapshot`` and no findings, one local commit of every change outside
+  the excluded folders. The names of the files and the text in those that are not notes go
+  through the OPSEC rules first. Nothing is ever pushed, and nothing the repository itself
+  configures (hooks, filters, signing) is run.
 
 Exit codes: 0 clean, 1 findings, 2 usage or runtime error.
 """
@@ -21,14 +23,16 @@ Exit codes: 0 clean, 1 findings, 2 usage or runtime error.
 from __future__ import annotations
 
 import argparse
+import codecs
 import fnmatch
 import json
 import os
 import re
 import shutil
+import stat
 import subprocess  # nosec B404
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -122,11 +126,18 @@ def load_denylist(path: Path | None) -> list[str]:
     return terms
 
 
+def _is_excluded(parts: tuple[str, ...], excludes: tuple[str, ...]) -> bool:
+    return any(fnmatch.fnmatch(part, pattern) for part in parts for pattern in excludes)
+
+
+def _is_note_name(name: str) -> bool:
+    return name.lower().endswith(".md")
+
+
 def iter_notes(vault: Path, excludes: tuple[str, ...]) -> list[Path]:
     notes = []
-    for path in sorted(vault.rglob("*.md")):
-        parts = path.relative_to(vault).parts
-        if any(fnmatch.fnmatch(part, pattern) for part in parts for pattern in excludes):
+    for path in sorted(p for p in vault.rglob("*") if _is_note_name(p.name)):
+        if _is_excluded(path.relative_to(vault).parts, excludes):
             continue
         if path.is_file() and not path.is_symlink():
             notes.append(path)
@@ -198,6 +209,31 @@ def parse_frontmatter(lines: list[str]) -> tuple[dict[str, str] | None, int]:
     return None, 0
 
 
+def _opsec_findings(
+    rel: str, number: int, text: str, denylist: list[str], where: str = "found"
+) -> list[Finding]:
+    findings = []
+    for rule, label, pattern in OPSEC_RULES:
+        if any(not _is_allowed(rule, match[0]) for match in pattern.finditer(text)):
+            findings.append(Finding(rule, rel, number, f"{label} {where}"))
+    folded = text.casefold()
+    if any(term in folded for term in denylist):
+        findings.append(Finding("BS107", rel, number, f"deny-listed term {where}"))
+    return findings
+
+
+def mask(path: str, denylist: list[str]) -> str:
+    """A path fit for the journal: without what the OPSEC rules look for, on one line."""
+    for rule, _, pattern in OPSEC_RULES:
+        for match in {m[0] for m in pattern.finditer(path) if not _is_allowed(rule, m[0])}:
+            path = path.replace(match, "[hidden]")
+    for term in denylist:
+        path = re.sub(re.escape(term), "[hidden]", path, flags=re.IGNORECASE)
+    if any(term in path.casefold() for term in denylist):
+        return "[hidden]"
+    return "".join(char if char.isprintable() else "\ufffd" for char in path)
+
+
 def lint_note(
     path: Path,
     vault: Path,
@@ -244,14 +280,7 @@ def lint_note(
     for number, line in enumerate(lines, start=1):
         if FENCE.match(line):
             in_fence = not in_fence
-        for rule, label, pattern in OPSEC_RULES:
-            for match in pattern.finditer(line):
-                if not _is_allowed(rule, match.group(0)):
-                    findings.append(Finding(rule, rel, number, f"{label} found"))
-                    break
-        folded = line.casefold()
-        if any(term in folded for term in denylist):
-            findings.append(Finding("BS107", rel, number, "deny-listed term found"))
+        findings += _opsec_findings(rel, number, line, denylist)
 
         if in_fence or FENCE.match(line) or number <= body_start:
             continue
@@ -262,7 +291,7 @@ def lint_note(
         for target in WIKILINK.findall(INLINE_CODE.sub("", line)):
             name = target.strip().removesuffix(".md").casefold()
             if name and name not in index:
-                findings.append(Finding("BS004", rel, number, f"broken wikilink [[{target}]]"))
+                findings.append(Finding("BS004", rel, number, "broken wikilink"))
     return findings
 
 
@@ -284,30 +313,90 @@ def lint_vault(
     return len(notes), findings
 
 
+def lint_change(vault: Path, rel: str, denylist: list[str]) -> list[Finding]:
+    """Check what a snapshot would record of a file: its name and, unless it is a note, its text.
+
+    The content of attachments (images, PDF, archives) is not read.
+    """
+    path = vault / rel
+    findings = _opsec_findings(rel, 0, rel, denylist, "in the file name")
+    try:
+        mode = path.lstat().st_mode
+        if stat.S_ISLNK(mode):
+            raw = os.fsencode(os.readlink(path))  # Git records where a link points
+        elif not stat.S_ISREG(mode) or _is_note_name(path.name):
+            return findings
+        else:
+            with path.open("rb") as handle:
+                raw = handle.read(MAX_NOTE_BYTES + 1)
+    except (FileNotFoundError, NotADirectoryError):  # removed: nothing of it is recorded
+        return []
+    except OSError:
+        return [*findings, Finding("BS000", rel, 0, "cannot be read")]
+    if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        text = raw.decode("utf-16", errors="replace")
+    elif b"\0" in raw[:8000] or raw.startswith(b"%PDF-"):
+        return findings
+    else:
+        text = raw.decode("utf-8", errors="replace")
+    if len(raw) > MAX_NOTE_BYTES:
+        limit = MAX_NOTE_BYTES // (1024 * 1024)
+        return [*findings, Finding("BS006", rel, 0, f"larger than {limit} MiB; not linted")]
+    for number, line in enumerate(text.splitlines(), start=1):
+        findings += _opsec_findings(rel, number, line, denylist)
+    return findings
+
+
+# Whoever writes in the vault can also write its .git, and Git runs what is configured there.
+# These are switched off for every command ...
+GIT_OPTIONS = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false")
+# ... and these cannot be, so a repository that has one is refused.
+UNSAFE_SETTINGS = re.compile(
+    r"(?:filter|hook|include|includeif)\."
+    r"|core\.worktree$|extensions\.(?:worktreeconfig|partialclone)$"
+    r"|remote\..*\.promisor$|gc\.recentobjectshook$",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+class SnapshotBlocked(Exception):
+    """The files to record have findings of their own."""
+
+    def __init__(self, findings: list[Finding]) -> None:
+        super().__init__(f"{len(findings)} finding(s)")
+        self.findings = findings
+
+
 def _git(vault: Path, *args: str) -> subprocess.CompletedProcess[str]:
     git = shutil.which("git")
     if git is None:
         raise RuntimeError("git is not installed")
     # Fixed argv, no shell, git only.
     return subprocess.run(  # nosec B603
-        [git, "-C", str(vault), *args],
+        [git, "-C", str(vault), *GIT_OPTIONS, *args],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="surrogateescape",
         timeout=120,
         check=False,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1"},
     )
 
 
 def fingerprint(vault: Path, excludes: tuple[str, ...]) -> dict[str, tuple[int, int]]:
     """Size and modification time of every note the lint reads."""
+    notes = [note.relative_to(vault).as_posix() for note in iter_notes(vault, excludes)]
+    return _fingerprint_of(vault, notes)
+
+
+def _fingerprint_of(vault: Path, names: list[str]) -> dict[str, tuple[int, int]]:
     prints: dict[str, tuple[int, int]] = {}
-    for note in iter_notes(vault, excludes):
+    for name in names:
         try:
-            stat = note.stat()
+            info = (vault / name).lstat()
         except OSError:
             continue  # vanished: absent from the print, which is itself a change
-        prints[note.relative_to(vault).as_posix()] = (stat.st_size, stat.st_mtime_ns)
+        prints[name] = (info.st_size, info.st_mtime_ns)
     return prints
 
 
@@ -327,22 +416,34 @@ def _operation_in_progress(vault: Path) -> str | None:
     return None
 
 
-def snapshot(
-    vault: Path,
-    now: datetime | None = None,
-    *,
-    linted: dict[str, tuple[int, int]] | None = None,
-    excludes: tuple[str, ...] = DEFAULT_EXCLUDES,
-) -> str | None:
-    """Commit every change in the vault repository; return the short hash or None.
+def _git_names(vault: Path, *args: str) -> list[str]:
+    """Run a Git command that lists file names with ``-z``."""
+    listed = _git(vault, *args)
+    if listed.returncode != 0:
+        raise RuntimeError(f"git {args[0]} failed: {listed.stderr.strip()}")
+    return [name for name in listed.stdout.split("\0") if name]
 
-    ``linted`` is the :func:`fingerprint` taken before the lint: if a note was written,
-    added or removed since, the staged tree is not what was checked and nothing is committed.
-    """
+
+def _staged(vault: Path) -> list[str]:
+    """Files the next commit would add or change."""
+    return _git_names(
+        vault, "diff", "--cached", "--name-only", "--no-renames", "--diff-filter=d", "-z",
+        "--no-ext-diff", "--no-textconv",
+    )  # fmt: skip
+
+
+def _check_repository(vault: Path) -> None:
+    """Refuse a repository where a snapshot would run or record something unexpected."""
     if _git(vault, "rev-parse", "--is-inside-work-tree").stdout.strip() != "true":
         raise RuntimeError(f"{vault} is not a Git repository (run 'git init' there once)")
-    # 'git add -A' and 'git commit' act on the whole repository: a vault nested in a bigger
-    # one would commit files that were never linted.
+    for key in _git_names(vault, "config", "--local", "--no-includes", "--name-only", "-z", "--list"):
+        if UNSAFE_SETTINGS.match(key):
+            raise RuntimeError(
+                f"the vault repository has a '{key.split('.')[0]}' setting that can run commands "
+                "or read files elsewhere; remove it from .git/config"
+            )
+    # The commit acts on the whole repository: a vault nested in a bigger one would record
+    # files that were never linted.
     top = _git(vault, "rev-parse", "--show-toplevel").stdout.strip()
     if not top or Path(top).resolve() != vault.resolve():
         raise RuntimeError(
@@ -353,12 +454,62 @@ def snapshot(
     pending = _operation_in_progress(vault)
     if pending:
         raise RuntimeError(f"a Git operation is in progress ({pending}); finish or abort it first")
-    added = _git(vault, "add", "-A")
+
+
+def snapshot(
+    vault: Path,
+    now: datetime | None = None,
+    *,
+    linted: dict[str, tuple[int, int]] | None = None,
+    excludes: tuple[str, ...] = DEFAULT_EXCLUDES,
+    denylist: list[str] | None = None,
+) -> str | None:
+    """Commit every change outside the excluded folders; return the short hash or None.
+
+    ``linted`` is the :func:`fingerprint` taken before the lint: if a note was written,
+    added or removed since, the staged tree is not what was checked and nothing is committed.
+    Raises :class:`SnapshotBlocked` when a file name, or a file that is not a note, has findings.
+    """
+    _check_repository(vault)
+    already_staged = _staged(vault)
+    if any(_is_excluded(Path(name).parts, excludes) for name in already_staged):
+        raise RuntimeError("files in excluded folders are staged; unstage them with 'git reset'")
+
+    paths = ["."]
+    for pattern in excludes:
+        paths += [f":(exclude,glob)**/{pattern}", f":(exclude,glob)**/{pattern}/**"]
+    changed = _git_names(
+        vault, "ls-files", "--others", "--modified", "--exclude-standard", "-z", "--", *paths
+    )
+    changed = sorted({*changed, *already_staged})
+    # Git would look inside with the settings of that repository, and record only its commit.
+    nested = [name for name in changed if name.endswith("/")]
+    for entry in _git_names(vault, "ls-files", "--stage", "-z"):
+        if entry.startswith("160000 "):
+            nested.append(entry.partition("\t")[2])
+    if nested:
+        raise RuntimeError(
+            f"another Git repository is inside the vault: {mask(nested[0], denylist or [])}; "
+            "move it out or add it to --exclude"
+        )
+
+    before = _fingerprint_of(vault, changed)
+    findings = [finding for name in changed for finding in lint_change(vault, name, denylist or [])]
+    if findings:
+        raise SnapshotBlocked(findings)
+
+    added = _git(vault, "add", "-A", "--", *paths)
     if added.returncode != 0:
         raise RuntimeError(f"git add failed: {added.stderr.strip()}")
-    if linted is not None and fingerprint(vault, excludes) != linted:
-        raise RuntimeError("notes changed while they were linted; nothing committed, run again")
-    if _git(vault, "diff", "--cached", "--quiet").returncode == 0:
+    staged = _staged(vault)
+    if (
+        not set(staged) <= set(changed)
+        or _fingerprint_of(vault, changed) != before
+        or (linted is not None and fingerprint(vault, excludes) != linted)
+    ):
+        raise RuntimeError("files changed while they were linted; nothing committed, run again")
+    # Without the filter, because a removal is also a change.
+    if _git(vault, "diff", "--cached", "--quiet", "--no-ext-diff", "--no-textconv").returncode == 0:
         return None
     stamp = (now or datetime.now(UTC)).strftime("%Y-%m-%dT%H:%M:%SZ")
     committed = _git(
@@ -369,6 +520,8 @@ def snapshot(
         "user.email=brain-sync@localhost",
         "commit",
         "--quiet",
+        "--no-verify",
+        "--no-gpg-sign",
         "-m",
         f"brain-sync: snapshot {stamp}",
     )
@@ -435,10 +588,13 @@ def main(argv: list[str] | None = None) -> int:
     commit = None
     if args.snapshot and not findings:
         try:
-            commit = snapshot(vault, linted=before, excludes=excludes)
+            commit = snapshot(vault, linted=before, excludes=excludes, denylist=denylist)
+        except SnapshotBlocked as blocked:
+            findings = blocked.findings
         except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 2
+    findings = [replace(finding, path=mask(finding.path, denylist)) for finding in findings]
 
     if args.format == "json":
         print(

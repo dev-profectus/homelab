@@ -24,7 +24,9 @@ Units: [`systemd/brain-sync.service`](../systemd/brain-sync.service) and [`syste
 | `BS106` | GitHub, GitLab, AWS, Slack or OpenAI-style token |
 | `BS107` | Term from the optional deny-list file |
 
-OPSEC rules also scan code blocks. Findings give the file, line and rule, never the matched text, so the journal does not repeat a leaked value. Only `*.md` files are checked; `.git`, `.obsidian`, `.trash` and `node_modules` are skipped (`--exclude` adds more).
+OPSEC rules also scan code blocks. Findings give the file, line and rule, never the matched text, so the journal does not repeat a leaked value; in a file name the text is replaced by `[hidden]`. `.git`, `.obsidian`, `.trash` and `node_modules` are skipped (`--exclude` adds more) and never go into a snapshot.
+
+A snapshot also records files that are not notes. Before it does, the OPSEC rules check the names of all new and changed files and the text of those that are not notes (`.env`, `.canvas`, `.txt`, …; up to 2 MiB). The content of attachments such as images, PDF and archives is not read.
 
 Names that must never reach the vault (real host names, personal domains, people) belong in a deny-list file **outside** the vault and this repository, readable only by the service account (`0600`), passed with `BRAIN_SYNC_DENYLIST`.
 
@@ -36,14 +38,16 @@ Exit codes: `0` clean, `1` findings (snapshot skipped), `2` usage or runtime err
 sudo install -o root -g root -m 0755 scripts/brain-sync.py /usr/local/sbin/brain-sync.py
 sudo install -o root -g root -m 0644 systemd/brain-sync.service systemd/brain-sync.timer /etc/systemd/system/
 sudoedit /etc/systemd/system/brain-sync.service   # replace VAULT_USER and /srv/vault
-sudo -u VAULT_USER git -C /srv/vault init          # once; add a .gitignore for editor state
+sudo -u VAULT_USER git -C /srv/vault init          # once
 sudo systemctl daemon-reload
 sudo systemctl enable --now brain-sync.timer
 ```
 
-The snapshot is refused (exit code `2`, nothing committed) when the vault is not the top level of its own repository, while a merge, rebase, cherry-pick or revert is in progress or files are unmerged, and when a note is written, added or removed between the lint and `git add -A` (the next run picks it up).
+The snapshot is refused (exit code `2`, nothing committed) when the vault is not the top level of its own repository, while a merge, rebase, cherry-pick or revert is in progress or files are unmerged, and when a file is written, added or removed between the lint and `git add -A` (the next run picks it up).
 
-The snapshot commit is unsigned and authored as `brain-sync <brain-sync@localhost>`. If the vault repository sets `commit.gpgsign=true`, the unit has no key and the run fails with exit code `2`.
+Whoever can write in the vault can usually write its `.git` too, so nothing configured there is run: hooks, the file system monitor and commit signing are switched off, and a repository with `filter.*` (Git LFS, for example), `include.*`, `hook.*` or `core.worktree` settings, or with another repository inside the vault, is refused. Better still, keep `.git` out of the share: `veto files = /.git/` in the Samba share.
+
+The snapshot commit is unsigned, whatever the vault repository sets, and authored as `brain-sync <brain-sync@localhost>`. To take an editor folder recorded by an earlier version out of the vault repository, run `git rm -r --cached .obsidian` there once.
 
 ## Verification
 

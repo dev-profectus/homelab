@@ -300,10 +300,8 @@ class GitStateTests(VaultTest):
     def test_failing_commit_is_a_runtime_error(self) -> None:
         self.init()
         self.note("a.md", "- fine\n")
-        hooks = Path(self.git("rev-parse", "--git-path", "hooks").strip())
-        hook = self.vault / hooks / "pre-commit"
-        hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
-        hook.chmod(0o755)
+        lock = Path(self.git("rev-parse", "--git-path", "HEAD.lock").strip())
+        (self.vault / lock).write_text("", encoding="utf-8")
         code, err = self.snap()
         self.assertEqual(code, 2)
         self.assertIn("git commit failed", err)
