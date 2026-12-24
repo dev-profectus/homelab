@@ -4,11 +4,18 @@ All notable changes to this homelab IaC and template repository are documented h
 
 ## [Unreleased]
 
+### Added
+- **Onion relay template** ([`scripts/verochat-onion/`](scripts/verochat-onion/docker-compose.example.yml)): a relay published only as a Tor v3 onion service, on an `internal` network with no route out; Compose, `torrc` and the Tor image file, both services `read_only` with `cap_drop: [ALL]`, 100/100 on `compose-guard`.
+
+### Fixed
+- **`brain-sync` and the byte order mark:** a note saved with one was reported as lacking frontmatter, and the first term of a deny-list saved with one never matched.
+- **`brain-sync` on a long line without spaces** took quadratic time (about 35 s for 200 kB); the local part of an e-mail address is now bounded to 64 characters.
+
 ### Changed
 - **Caddy DNS-01 moved from DuckDNS to Cloudflare:** the build module is `caddy-dns/cloudflare`, the `Caddyfile`, Ansible and Compose templates use `LAB_DOMAIN` (`lab.example.org`) and `CF_API_TOKEN` (a token scoped to one zone), and the public wildcard record stays DNS-only on `127.0.0.1`.
 - **Monitoring template:** `healthcheck` on all four services and `read_only` (with a `noexec,nosuid` `/tmp`) on Uptime Kuma and Beszel; the socket proxy keeps a writable root filesystem, because its entrypoint renders `haproxy.cfg` beside the template, which is now an accepted risk in `scripts/.compose-guard.yml`.
 - **Caddy template:** a `healthcheck` on the admin API (loopback, host network) in the Compose example and the Ansible template: 100/100 on `compose-guard`.
-- **Documentation:** the server runs 21 containers (was 19), now including `verochat-relay` and its Tailscale sidecar; both are listed in the services table of the README.
+- **Documentation:** the server runs 23 containers (was 19), now including `verochat-relay` with its Tailscale sidecar and `verochat-relay-onion` with its Tor container; they are listed in the services table of the README, with the relay limits (`VERO_MAX_REGISTRATIONS=131072`, `VERO_MAX_QUEUES=16384`).
 
 ## [1.5.0] - 2026-12-18
 
