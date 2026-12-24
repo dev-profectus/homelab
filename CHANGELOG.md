@@ -4,6 +4,20 @@ All notable changes to this homelab IaC and template repository are documented h
 
 ## [Unreleased]
 
+### Security
+Findings of the internal review in [SECURITY_AUDIT.md](SECURITY_AUDIT.md). The scripts and units on a host change only when they are installed again.
+- **H1, log shipper:** noise in one log, a rotation or a very large request could keep an attack from being analysed. Every log has its own share, lines are never split, rotated logs are finished, and what cannot be read is an alert. All alerts reach Telegram, in several messages when needed.
+- **H2, `brain-sync`:** Git hooks, filters and other settings in the vault repository could run commands as the service account. They are off, or the repository is refused.
+- **H3, `brain-sync`:** snapshots recorded files that were never checked. Excluded folders stay out, and the OPSEC rules cover the other text files and the file names. A broken link is no longer repeated in the journal.
+- **H4, monitoring:** the Beszel agent could read the whole data disk, dumps included. It now mounts only the empty folder `/data/.beszel`. The Vaultwarden folder is closed to other users of the host.
+- **H5, Wake-on-LAN proxy:** no limits, and it ran as root. It now runs with its own account, a memory ceiling, 8 requests at a time and a time limit for uploads. Requests that waited together share a failed wake-up.
+- **H6, backup:** with the Nextcloud database container stopped, the dump was skipped and success was reported. The upload still runs, but the script fails and sends no heartbeat.
+
+### Changed
+- **Before updating the monitoring stack**, create the folder: `mkdir /data/.beszel` (the Ansible role does it).
+- **Caddy template:** rolled access logs stay uncompressed (`roll_uncompressed`), so that the shipper can finish them, and 10 are kept.
+- **`brain-sync`** refuses a vault that uses Git filters (Git LFS, for example) or has another repository inside.
+
 ## [1.6.0] - 2026-12-24
 
 ### Added

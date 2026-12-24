@@ -129,6 +129,7 @@ flowchart TB
 1. **Zero-Dependency Python Streaming Proxy ([`scripts/ollama-wol-proxy.py`](scripts/ollama-wol-proxy.py)):**
    * Caches `/api/tags` and `/api/version` locally so GPU models remain visible in Open WebUI while the desktop is off — background polling never triggers accidental wakeups.
    * On inference requests (`/api/chat`, `/api/generate`, `/v1/*`), if the workstation is offline, it sends a **Wake-on-LAN Magic Packet**, waits until Ollama responds, and streams tokens back in real time.
+   * Any container on the Docker bridge can reach it, so it runs without root, serves 8 of those requests at a time and drops stalled uploads.
 2. **Pre-Login Windows Boot Service:**
    * A Windows Scheduled Task (`SYSTEM`) launches `ollama serve` at boot with `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KEEP_ALIVE=10m`, working even at the lock screen.
 3. **Smart Auto-Sleep ([`scripts/check-idle-autosleep.ps1`](scripts/check-idle-autosleep.ps1)):**
@@ -160,7 +161,7 @@ Implemented in [`scripts/homelab-backup.sh`](scripts/homelab-backup.sh) and trig
 1. Takes consistent database snapshots before backing up: compressed MariaDB dump (`--single-transaction --quick`) and online SQLite backup (`sqlite3.Connection.backup`) of Vaultwarden.
 2. Uses **Restic + Rclone** (dedicated OAuth Client ID, `--pack-size 64`, `--tpslimit 2`) to upload deduplicated, **client-side AES-256 encrypted** snapshots.
 3. Covers application data, Docker named volumes, Samba shares, and critical `/etc` configs with automated retention (`14 daily / 4 weekly / 6 monthly`) and integrity checks (`restic check`).
-4. Sends a **Push Heartbeat** to Uptime Kuma strictly on success (`set -euo pipefail`); any missed or failed night triggers an immediate Telegram alert.
+4. Sends a **Push Heartbeat** to Uptime Kuma strictly on success (`set -euo pipefail`); a database that could not be dumped (its container is stopped, for example), or any missed or failed night, triggers an immediate Telegram alert.
 5. **Verified Disaster-Recovery Drill ([`docs/restic-dr-drill.md`](docs/restic-dr-drill.md)):** Reproducible restore runbook to list recent snapshots (`restic snapshots --latest 5`), confirm `nextcloud-db.sql.gz` and `vaultwarden-db.sqlite3` inside `latest`, restore a file into a root-only `/tmp/restic-drill` staging path, verify integrity via `sha256sum` / `diff -q`, and remove `/tmp/restic-drill`.
 
 ---
@@ -191,7 +192,7 @@ A Markdown vault on the Samba share is the shared memory of the people and AI co
 * **Lint ([`scripts/brain-sync.py`](scripts/brain-sync.py), stdlib only):** required frontmatter keys and ISO `updated` dates, resolvable `[[wikilinks]]` and embeds, one fact per line (≤ 200 characters), and OPSEC rules that block e-mail, MAC, IPv6 and carrier-grade NAT addresses, private keys, API tokens and a private deny-list kept outside the vault. Findings show file, line and rule, never the leaked value.
 * **Snapshot:** only a clean vault is committed to its local Git repository, so every agent edit can be diffed and reverted; nothing is pushed.
 * **Sandboxed unit ([`systemd/brain-sync.service`](systemd/brain-sync.service) + [`.timer`](systemd/brain-sync.timer)):** every 15 minutes (`Persistent=true`), unprivileged account, `PrivateNetwork=true`, `ProtectSystem=strict` with write access to the vault only, empty capability set and `@system-service` syscall filter.
-* **Verified:** 49 stdlib `unittest` cases run in the Security CI; the [verification guide](docs/brain-sync.md#verification) covers `systemd-analyze verify`/`security`, a dry run and a negative test.
+* **Verified:** 70 stdlib `unittest` cases run in the Security CI; the [verification guide](docs/brain-sync.md#verification) covers `systemd-analyze verify`/`security`, a dry run and a negative test.
 
 ---
 
