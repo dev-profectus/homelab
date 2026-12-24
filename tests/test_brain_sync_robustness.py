@@ -10,6 +10,7 @@ import io
 import shutil
 import subprocess  # nosec B404
 import tempfile
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -335,4 +336,17 @@ class ByteOrderMarkTests(VaultTest):
         deny.write_bytes(self.BOM + b"privateterm\n")
         self.note("a.md", "- mentions privateterm here\n")
         self.assertEqual(self.rules(denylist=bs.load_denylist(deny)), ["BS107"])
+
+
+class HostileLineTests(VaultTest):
+    def test_long_unbroken_line_is_linted_in_linear_time(self) -> None:
+        # A pasted blob: the e-mail pattern used to rescan the rest of it at every position.
+        self.note("blob.md", "```\n" + "a." * 100_000 + "\n```\n")
+        start = time.perf_counter()
+        self.assertEqual(self.rules(), [])
+        self.assertLess(time.perf_counter() - start, 5.0)
+
+    def test_address_with_a_very_long_local_part_is_still_found(self) -> None:
+        self.note("a.md", "```\n" + "a" * 500 + EMAIL + "\n```\n")
+        self.assertEqual(self.rules(), ["BS101"])
 

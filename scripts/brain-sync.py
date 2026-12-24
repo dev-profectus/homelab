@@ -55,7 +55,9 @@ OPSEC_RULES: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     (
         "BS101",
         "e-mail address",
-        re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"),
+        # A local part is at most 64 characters (RFC 5321). Without the bound a long line
+        # with no '@' is rescanned from every position; a longer one still matches its tail.
+        re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"),
     ),
     ("BS102", "MAC address", re.compile(r"\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b")),
     (
