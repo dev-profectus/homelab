@@ -6,6 +6,7 @@ disable_resolved_stub_listener: true
 backups_dir: "/data/backups"
 
 homelab_base_dirs:
+  - "/data/.beszel"
   - "/data/appdata"
   - "/data/appdata/caddy"
   - "/data/appdata/caddy/logs"

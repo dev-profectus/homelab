@@ -1,5 +1,5 @@
 ---
-- name: Create appdata directories for Mini-SOC, Cockpit, and Vaultwarden
+- name: Create appdata directories for Mini-SOC and Cockpit
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
@@ -7,7 +7,12 @@
   loop:
     - "{{ soc_data_root }}/appdata/log-sentinel"
     - "{{ soc_data_root }}/appdata/homelab-cockpit"
-    - "{{ soc_data_root }}/appdata/vaultwarden/data"
+
+- name: Create the Vaultwarden data directory, closed to the other users of the host
+  ansible.builtin.file:
+    path: "{{ soc_data_root }}/appdata/vaultwarden/data"
+    state: directory
+    mode: "0700"
 
 - name: Install incremental Mini-SOC log shipper script
   ansible.builtin.copy:

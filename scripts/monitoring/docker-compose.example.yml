@@ -154,7 +154,8 @@ services:
       - docker-socket-proxy
     volumes:
       - ./beszel_socket:/beszel_socket
-      - /data:/extra-filesystems/data:ro
+      # An empty folder is enough to measure the disk; the agent must not see what is on it.
+      - /data/.beszel:/extra-filesystems/data:ro
 
 networks:
   docker-proxy:
