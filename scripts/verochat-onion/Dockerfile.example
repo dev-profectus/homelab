@@ -1,0 +1,14 @@
+# Tor, only to publish an onion service. The Tor Project has no official image, so this is
+# Alpine's signed package on a base pinned by digest. Rebuild with --pull --no-cache to get
+# the security updates of Tor.
+#
+# alpine:3.25.1
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+RUN apk add --no-cache tor \
+    && adduser -D -H -h /var/lib/tor -s /sbin/nologin -u 10002 onion \
+    && mkdir -p /var/lib/tor \
+    && chown -R 10002:10002 /var/lib/tor \
+    && chmod 700 /var/lib/tor
+COPY torrc /etc/tor/torrc
+USER 10002:10002
+ENTRYPOINT ["/usr/bin/tor", "-f", "/etc/tor/torrc"]

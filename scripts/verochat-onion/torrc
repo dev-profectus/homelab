@@ -1,0 +1,13 @@
+# An onion service and nothing else: no SOCKS port, no control port, not a Tor relay.
+DataDirectory /var/lib/tor
+SocksPort 0
+AvoidDiskWrites 1
+Log notice stdout
+
+# The private key in this directory IS the address.
+HiddenServiceDir /var/lib/tor/verochat
+HiddenServiceVersion 3
+# The fixed address of verochat-relay-onion in docker-compose.example.yml.
+HiddenServicePort 80 192.0.2.3:8080
+# Clients prove some work to connect while the service is being flooded.
+HiddenServicePoWDefensesEnabled 1

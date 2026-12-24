@@ -1,0 +1,102 @@
+# Sanitized verochat relay published only as a Tor v3 onion service.
+# Nothing is published on the host, and the relay sits on an internal network with no route
+# out, so it cannot reveal where it runs. Only the Tor container reaches the Internet.
+#
+# Before the first start:
+#   cp Dockerfile.example Dockerfile        # the Tor image; it takes torrc from this folder
+#   # build the relay image from your relay's own Dockerfile and tag it verochat-relay:0.1.0
+#   docker compose up -d --build
+#   docker exec verochat-tor cat /var/lib/tor/verochat/hostname   # your address: keep it private
+#
+# The tor-state volume holds the private key that IS the address: back it up offline.
+
+services:
+  verochat-tor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: verochat-tor:0.1.0
+    container_name: verochat-tor
+    restart: unless-stopped
+    depends_on:
+      - verochat-relay-onion
+    user: "10002:10002"
+    cpus: 0.5
+    mem_limit: 256m
+    pids_limit: 64
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      onion:
+        ipv4_address: 192.0.2.2
+      # Outwards only, to the Tor network.
+      egress: {}
+    volumes:
+      - tor-state:/var/lib/tor
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      # That the service has its address, not that Tor reached the network: its log says so.
+      test: ["CMD", "test", "-s", "/var/lib/tor/verochat/hostname"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  verochat-relay-onion:
+    image: verochat-relay:0.1.0
+    container_name: verochat-relay-onion
+    restart: unless-stopped
+    user: "10001:10001"
+    cpus: 1.0
+    mem_limit: 256m
+    pids_limit: 64
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      # Only this one, which leads nowhere else.
+      onion:
+        ipv4_address: 192.0.2.3
+    environment:
+      - VERO_POW_BITS=20
+      - VERO_QUEUE_TTL_SECS=86400
+      # Tor hides who is who, so everyone shares one limit: a ceiling for the whole relay.
+      - VERO_RATE_PER_SEC=200
+      - VERO_RATE_BURST=2000
+      - VERO_MAX_REGISTRATIONS=131072
+      - VERO_MAX_QUEUES=16384
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/verochat-relay", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  onion:
+    # No route out, for whoever is only here.
+    internal: true
+    ipam:
+      config:
+        # Documentation range (RFC 5737) as a placeholder; torrc points at .3.
+        - subnet: 192.0.2.0/29
+  egress: {}
+
+volumes:
+  tor-state:
