@@ -12,8 +12,10 @@
 
     log {
         output file /var/log/caddy/access.json {
+            # The log shipper finishes a rolled file before the next one, so it must be readable.
+            roll_uncompressed
             roll_size 10mb
-            roll_keep 3
+            roll_keep 10
             roll_keep_for 72h
         }
         format json

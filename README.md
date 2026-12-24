@@ -180,7 +180,7 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 ## Highlight 5: Self-Hosted Mini-SOC (`log-sentinel` + Incremental Shipper)
 
 * **Hardened SIEM Container ([`Compose`](scripts/log-sentinel/docker-compose.example.yml)):** Runs [`ghcr.io/dev-profectus/log-sentinel:1.6.0`](https://github.com/dev-profectus/log-sentinel) bound strictly to `127.0.0.1:8095` behind a Caddy `remote_ip` allowlist (`read_only: true`, `tmpfs: [/tmp:noexec,nosuid]`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit: 256m`, `pids_limit: 128` — **100/100** on `compose-guard` 1.6.0), monitored 24/7 by Uptime Kuma.
-* **Zero-Noise Incremental Shipper ([`scripts/log-sentinel-shipper.py`](scripts/log-sentinel-shipper.py)):** Triggered every 5 minutes by a hardened `systemd` timer (`ProtectSystem=strict`, `NoNewPrivileges=true`). Tracks file `inode` + byte offsets across `logrotate`, runs fast deterministic analysis (`use_ai: false`) first, and only invokes local Ollama (`llama3.2:3b`) + private Telegram alerts on new `HIGH`/`CRITICAL` findings outside a 1-hour cooldown.
+* **Zero-Noise Incremental Shipper ([`scripts/log-sentinel-shipper.py`](scripts/log-sentinel-shipper.py)):** Triggered every 5 minutes by a hardened `systemd` timer (`ProtectSystem=strict`, `NoNewPrivileges=true`). Tracks file `inode` + byte offsets and finishes a rotated log before the new one, gives every log its own share of a batch, never splits a line, and reports what it could not read as an alert. It runs fast deterministic analysis (`use_ai: false`) first, and only invokes local Ollama (`llama3.2:3b`) + private Telegram alerts on new `HIGH`/`CRITICAL` findings outside a 1-hour cooldown.
 
 ---
 
