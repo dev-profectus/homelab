@@ -1,0 +1,15 @@
+# Example /etc/ssh/sshd_config.d/99-hardening.conf for a host set up by hand.
+#
+# sshd keeps the FIRST value it reads and reads this folder in name order, so anything set
+# in an earlier file (50-cloud-init.conf) or above the Include line wins over this one.
+# After copying it, check what is really in force:
+#   sudo sshd -t && sudo systemctl reload ssh
+#   sudo sshd -T | grep -E 'passwordauthentication|x11forwarding|allowagentforwarding|maxauthtries'
+# The Ansible role writes the same settings as 00-hardening.conf, which is read first.
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+MaxAuthTries 3
+X11Forwarding no
+AllowAgentForwarding no

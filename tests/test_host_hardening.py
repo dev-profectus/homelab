@@ -53,5 +53,16 @@ class SshdTests(unittest.TestCase):
             self.assertEqual(checked[key], written[key], key)
 
 
+class ExampleTests(unittest.TestCase):
+    def test_the_hand_written_example_does_not_drift_from_the_role(self) -> None:
+        def settings(path: Path) -> set[str]:
+            lines = path.read_text(encoding="utf-8").splitlines()
+            return {" ".join(line.split()) for line in lines if line[:1].isalpha()}
+
+        example = settings(ROOT / "scripts" / "sshd" / "99-hardening.conf.example")
+        role = settings(ROLE / "templates" / "00-hardening.conf.j2")
+        self.assertEqual(example, {s for s in role if not s.startswith("PubkeyAccepted")})
+
+
 if __name__ == "__main__":
     unittest.main()
