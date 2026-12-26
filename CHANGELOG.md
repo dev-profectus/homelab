@@ -3,6 +3,12 @@
 All notable changes to this homelab IaC and template repository are documented here.
 
 ## [Unreleased]
+### Security
+- **`base_hardening`** removes Samba firewall rules open to every source, once the LAN and Tailscale rules exist. Until now a broad rule from an earlier setup stayed in force.
+- **`base_hardening`** stops when `sshd -T` does not show the hardened values, because another file overrides them.
+
+### Added
+- [`docs/host-hardening.md`](docs/host-hardening.md) and [`99-hardening.conf.example`](scripts/sshd/99-hardening.conf.example) for a host set up by hand.
 
 ## [1.6.1] - 2026-12-24
 
