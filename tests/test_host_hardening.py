@@ -34,5 +34,24 @@ class SambaFirewallTests(unittest.TestCase):
         self.assertTrue(all(TASKS.index(task) > narrow for task in removals))
 
 
+class SshdTests(unittest.TestCase):
+    def test_the_role_checks_every_setting_it_writes(self) -> None:
+        template = (ROLE / "templates" / "00-hardening.conf.j2").read_text(encoding="utf-8")
+        written = dict(
+            line.split(None, 1) for line in template.lower().splitlines() if line[:1].isalpha()
+        )
+        [check] = tasks_with("ansible.builtin.assert", "sshd_effective")
+        checked = dict(re.findall(r'- "([a-z0-9]+) ([a-z0-9]+)"', check))
+        for key in (
+            "permitrootlogin",
+            "passwordauthentication",
+            "kbdinteractiveauthentication",
+            "maxauthtries",
+            "x11forwarding",
+            "allowagentforwarding",
+        ):
+            self.assertEqual(checked[key], written[key], key)
+
+
 if __name__ == "__main__":
     unittest.main()

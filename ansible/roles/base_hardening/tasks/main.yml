@@ -30,6 +30,28 @@
     validate: "sshd -t -f %s"
   notify: Reload ssh
 
+# sshd keeps the first value it reads: an earlier drop-in (cloud-init writes one) or a line
+# above the Include would silently win over the file just written.
+- name: Read the settings sshd will really use
+  ansible.builtin.command: sshd -T
+  register: sshd_effective
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Stop if another file overrides the hardening
+  ansible.builtin.assert:
+    that: "item in sshd_effective.stdout_lines"
+    fail_msg: "sshd does not use '{{ item }}': look for it in /etc/ssh/sshd_config and sshd_config.d"
+    quiet: true
+  loop:
+    - "permitrootlogin no"
+    - "passwordauthentication no"
+    - "kbdinteractiveauthentication no"
+    - "maxauthtries 3"
+    - "x11forwarding no"
+    - "allowagentforwarding no"
+  when: not ansible_check_mode
+
 - name: Allow SSH strictly from trusted admin IPs and Tailscale
   community.general.ufw:
     rule: allow
