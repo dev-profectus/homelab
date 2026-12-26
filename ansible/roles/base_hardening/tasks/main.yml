@@ -85,6 +85,28 @@
     comment: "LAN/Tailscale core service"
   loop: "{{ [lan_cidr, tailscale_cidr] | product(['53', '445']) | list }}"
 
+# The rules above only add. A broad rule from an earlier setup would still let every source in,
+# so the any-source forms are removed once the LAN and Tailscale rules are in place.
+- name: Remove the Samba application rule that is open to every source
+  community.general.ufw:
+    rule: allow
+    name: Samba
+    delete: true
+
+- name: Remove Samba port rules that are open to every source
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: "{{ item.proto | default(omit) }}"
+    delete: true
+  loop:
+    - { port: "445", proto: tcp }
+    - { port: "445" }
+    - { port: "139", proto: tcp }
+    - { port: "139" }
+    - { port: "137", proto: udp }
+    - { port: "138", proto: udp }
+
 - name: Allow Nebula mesh overlay UDP port
   community.general.ufw:
     rule: allow
