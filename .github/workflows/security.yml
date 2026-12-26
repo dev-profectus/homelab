@@ -89,8 +89,8 @@ jobs:
       - name: Install Ansible & validate playbook syntax
         working-directory: ansible
         run: |
-          python -m pip install --upgrade pip ansible-core
-          ansible-galaxy collection install community.general
+          # The `ansible` package ships community.general, so the check does not depend on Galaxy.
+          python -m pip install --upgrade pip ansible
           ansible-playbook -i inventory/hosts.example.yml site.yml --syntax-check
 
   compose-guard:

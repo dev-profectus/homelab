@@ -14,6 +14,7 @@ All notable changes to this homelab IaC and template repository are documented h
 
 ### Changed
 - Templates run the 1.7.0 images, and CI scans them with `compose-guard` 1.7.0 (35 rules).
+- The Ansible syntax check installs the `ansible` package, which includes `community.general`, and no longer depends on Ansible Galaxy.
 
 ## [1.6.1] - 2026-12-24
 
