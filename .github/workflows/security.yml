@@ -90,7 +90,12 @@ jobs:
         working-directory: ansible
         run: |
           # The `ansible` package ships community.general, so the check does not depend on Galaxy.
-          python -m pip install --upgrade pip ansible
+          # The package index answers 503 now and then: four tries, waiting longer each time.
+          for attempt in 1 2 3 4; do
+            python -m pip install --upgrade pip ansible && break
+            [ "$attempt" -lt 4 ] || exit 1
+            sleep $((attempt * 15))
+          done
           ansible-playbook -i inventory/hosts.example.yml site.yml --syntax-check
 
   compose-guard:

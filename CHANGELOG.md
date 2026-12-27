@@ -3,6 +3,8 @@
 All notable changes to this homelab IaC and template repository are documented here.
 
 ## [Unreleased]
+### Changed
+- CI retries the Ansible install four times with a longer wait each time.
 
 ## [1.7.0] - 2026-12-26
 ### Security
