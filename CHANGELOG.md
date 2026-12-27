@@ -3,9 +3,12 @@
 All notable changes to this homelab IaC and template repository are documented here.
 
 ## [Unreleased]
+
+## [1.7.1] - 2026-12-27
 ### Changed
 - CI retries the Ansible install four times with a longer wait each time.
 - CI caches the downloaded Ansible packages between runs.
+- Templates run `log-sentinel` 1.8.0, `homelab-cockpit` 1.7.1 and `btc-fee-light` 1.7.1.
 
 ## [1.7.0] - 2026-12-26
 ### Security

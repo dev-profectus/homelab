@@ -113,14 +113,14 @@ flowchart TB
 | **Onion Relay** | `verochat-relay-onion` + `verochat-tor` ([template](scripts/verochat-onion/docker-compose.example.yml) / [`torrc`](scripts/verochat-onion/torrc)) | A second, separate relay reachable only as a Tor v3 onion service: it sits on an `internal` network with no route out, Tor runs with `SocksPort 0` and proof-of-work defences, nothing is published on the host, and the address stays private (**100/100** `compose-guard`) |
 | **Management & Bots** | Portainer + Docker Compose | Stack orchestration plus 2 custom automation bots |
 
-### Self-Built Components (v1.7.0)
+### Self-Built Components
 
-| Project | Image | v1.7.0 Highlights |
+| Project | Image | Highlights |
 | :--- | :--- | :--- |
-| [`compose-guard`](https://github.com/dev-profectus/compose-guard) | `ghcr.io/dev-profectus/compose-guard:1.7.0` | 35 CIS/CWE rules (`CG001–CG035`): image builds with access to the host are reported (CG035), findings can be GitHub annotations, and a baseline fails only on new ones |
-| [`log-sentinel`](https://github.com/dev-profectus/log-sentinel) | `ghcr.io/dev-profectus/log-sentinel:1.7.0` | 16 SIEM rules (`LS001–LS016`): reads Nginx and Apache access logs, reports credential stuffing (LS016), writes JSON Lines and lists the top source addresses |
-| [`homelab-cockpit`](https://github.com/dev-profectus/homelab-cockpit) | `ghcr.io/dev-profectus/homelab-cockpit:1.7.0` | Active alerts in one place: `GET /api/alerts`, Mini-SOC alerts in the dashboard and the number of open alerts |
-| [`btc-fee-light`](https://github.com/dev-profectus/btc-fee-light) | `ghcr.io/dev-profectus/btc-fee-light:1.7.0` | Fee trend and recent samples at `GET /api/history`, about 2.4 hours at the default refresh |
+| [`compose-guard`](https://github.com/dev-profectus/compose-guard) | `ghcr.io/dev-profectus/compose-guard:1.8.0` | 37 CIS/CWE rules (`CG001–CG037`): local include files are followed, image builds with access to the host are reported (CG035), findings can be GitHub annotations, and a baseline fails only on new ones |
+| [`log-sentinel`](https://github.com/dev-profectus/log-sentinel) | `ghcr.io/dev-profectus/log-sentinel:1.8.0` | 16 SIEM rules (`LS001–LS016`): remembers events between runs to catch slow attacks, reads Nginx and Apache access logs, reports credential stuffing (LS016), writes JSON Lines and lists the top source addresses |
+| [`homelab-cockpit`](https://github.com/dev-profectus/homelab-cockpit) | `ghcr.io/dev-profectus/homelab-cockpit:1.7.1` | Active alerts in one place: `GET /api/alerts`, Mini-SOC alerts in the dashboard and the number of open alerts |
+| [`btc-fee-light`](https://github.com/dev-profectus/btc-fee-light) | `ghcr.io/dev-profectus/btc-fee-light:1.7.1` | Fee trend and recent samples at `GET /api/history`, about 2.4 hours at the default refresh |
 
 ---
 
@@ -180,7 +180,7 @@ The entire server baseline is codified in [`ansible/`](ansible/README.md) across
 
 ## Highlight 5: Self-Hosted Mini-SOC (`log-sentinel` + Incremental Shipper)
 
-* **Hardened SIEM Container ([`Compose`](scripts/log-sentinel/docker-compose.example.yml)):** Runs [`ghcr.io/dev-profectus/log-sentinel:1.7.0`](https://github.com/dev-profectus/log-sentinel) bound strictly to `127.0.0.1:8095` behind a Caddy `remote_ip` allowlist (`read_only: true`, `tmpfs: [/tmp:noexec,nosuid]`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit: 256m`, `pids_limit: 128` — **100/100** on `compose-guard` 1.7.0), monitored 24/7 by Uptime Kuma.
+* **Hardened SIEM Container ([`Compose`](scripts/log-sentinel/docker-compose.example.yml)):** Runs [`ghcr.io/dev-profectus/log-sentinel:1.8.0`](https://github.com/dev-profectus/log-sentinel) bound strictly to `127.0.0.1:8095` behind a Caddy `remote_ip` allowlist (`read_only: true`, `tmpfs: [/tmp:noexec,nosuid]`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit: 256m`, `pids_limit: 128` — **100/100** on `compose-guard` 1.7.0), monitored 24/7 by Uptime Kuma.
 * **Zero-Noise Incremental Shipper ([`scripts/log-sentinel-shipper.py`](scripts/log-sentinel-shipper.py)):** Triggered every 5 minutes by a hardened `systemd` timer (`ProtectSystem=strict`, `NoNewPrivileges=true`). Tracks file `inode` + byte offsets and finishes a rotated log before the new one, gives every log its own share of a batch, never splits a line, and reports what it could not read as an alert. It runs fast deterministic analysis (`use_ai: false`) first, and only invokes local Ollama (`llama3.2:3b`) + private Telegram alerts on new `HIGH`/`CRITICAL` findings outside a 1-hour cooldown.
 
 ---
