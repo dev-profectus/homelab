@@ -10,3 +10,9 @@ ignore_services:
   # can write to the bind-mounted /beszel_data directory.
   beszel:
     - CG003
+  # Accepted risk: both stay on docker0 (network_mode: bridge), because the host firewall opens
+  # services such as Ollama to that interface only; another network would cut them off.
+  homelab-cockpit:
+    - CG037
+  log-sentinel:
+    - CG037
