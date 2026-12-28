@@ -117,10 +117,10 @@ flowchart TB
 
 | Project | Image | Highlights |
 | :--- | :--- | :--- |
-| [`compose-guard`](https://github.com/dev-profectus/compose-guard) | `ghcr.io/dev-profectus/compose-guard:1.8.0` | 37 CIS/CWE rules (`CG001–CG037`): local include files are followed, image builds with access to the host are reported (CG035), findings can be GitHub annotations, and a baseline fails only on new ones |
+| [`compose-guard`](https://github.com/dev-profectus/compose-guard) | `ghcr.io/dev-profectus/compose-guard:1.9.0` | 37 CIS/CWE rules (`CG001–CG037`): `--fix` shows and `--write` adds the missing hardening settings, local include files are followed, findings can be GitHub annotations, and a baseline fails only on new ones |
 | [`log-sentinel`](https://github.com/dev-profectus/log-sentinel) | `ghcr.io/dev-profectus/log-sentinel:1.8.0` | 16 SIEM rules (`LS001–LS016`): remembers events between runs to catch slow attacks, reads Nginx and Apache access logs, reports credential stuffing (LS016), writes JSON Lines and lists the top source addresses |
-| [`homelab-cockpit`](https://github.com/dev-profectus/homelab-cockpit) | `ghcr.io/dev-profectus/homelab-cockpit:1.7.1` | Active alerts in one place: `GET /api/alerts`, Mini-SOC alerts in the dashboard and the number of open alerts |
-| [`btc-fee-light`](https://github.com/dev-profectus/btc-fee-light) | `ghcr.io/dev-profectus/btc-fee-light:1.7.1` | Fee trend and recent samples at `GET /api/history`, about 2.4 hours at the default refresh |
+| [`homelab-cockpit`](https://github.com/dev-profectus/homelab-cockpit) | `ghcr.io/dev-profectus/homelab-cockpit:1.8.0` | Recent CPU, RAM and disk trend at `GET /api/history`, Mini-SOC alerts by rule with a severity filter and a sanitized Markdown report, and active alerts at `GET /api/alerts` |
+| [`btc-fee-light`](https://github.com/dev-profectus/btc-fee-light) | `ghcr.io/dev-profectus/btc-fee-light:1.8.0` | Cost of a typical SegWit, Taproot or legacy transaction at `GET /api/estimate`, opt-in threshold alerts by webhook or Telegram, and the fee trend at `GET /api/history` |
 
 ---
 

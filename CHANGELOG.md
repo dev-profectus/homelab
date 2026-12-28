@@ -4,6 +4,11 @@ All notable changes to this homelab IaC and template repository are documented h
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-28
+### Changed
+- Templates run `homelab-cockpit` 1.8.0 and `btc-fee-light` 1.8.0.
+- CI scans the Compose templates with `compose-guard` 1.9.0 (37 rules). `homelab-cockpit` and `log-sentinel` stay on `docker0` because the host firewall relies on it, so CG037 is an accepted risk for both (`scripts/.compose-guard.yml`).
+
 ## [1.7.1] - 2026-12-27
 ### Changed
 - CI retries the Ansible install four times with a longer wait each time.
