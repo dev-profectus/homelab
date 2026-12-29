@@ -14,6 +14,10 @@ services:
       - "127.0.0.1:8097:8000"
     env_file:
       - .env
+    environment:
+      # Where the two folders below are mounted; the app's defaults are other paths.
+      - SNAPSHOT_PATH=/data/cockpit/snapshot.json
+      - SOC_STATE_PATH=/data/soc/state.json
     volumes:
       - /var/lib/homelab-cockpit:/data/cockpit:ro
       - /var/lib/log-sentinel-shipper:/data/soc:ro
