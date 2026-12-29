@@ -3,6 +3,11 @@
 All notable changes to this homelab IaC and template repository are documented here.
 
 ## [Unreleased]
+### Fixed
+- The `homelab-cockpit` template tells the app where its two folders are mounted; it showed no host telemetry.
+- The monitoring stack that Ansible installs gets the health checks and the read-only filesystems of the example.
+- Wake-on-LAN proxy: two requests at once no longer break each other's cache file, and an upstream that fails half way through an answer no longer has a second `502` written into it.
+
 ### Changed
 - Templates run `log-sentinel` 1.8.1.
 - CI scans the Compose templates with the `compose-guard` 1.10.0 GitHub Action, pinned by commit, with an annotation per finding.
