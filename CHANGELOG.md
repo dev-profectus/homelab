@@ -3,6 +3,9 @@
 All notable changes to this homelab IaC and template repository are documented here.
 
 ## [Unreleased]
+### Changed
+- Templates run `log-sentinel` 1.8.1.
+- CI scans the Compose templates with the `compose-guard` 1.10.0 GitHub Action, pinned by commit, with an annotation per finding.
 
 ## [1.7.2] - 2026-12-28
 ### Changed
