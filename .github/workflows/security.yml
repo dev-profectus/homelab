@@ -113,7 +113,15 @@ jobs:
       # 1.7.0 adds CG035 (image builds with access to the host).
       # 1.8.0 adds CG036 (privileged host ports) and CG037 (default bridge network).
       - name: Run compose-guard on Compose templates
-        run: |
-          docker run --rm -v "${{ github.workspace }}/scripts:/scan:ro" \
-            ghcr.io/dev-profectus/compose-guard:1.9.1 \
-            /scan --ignore CG002 --fail-on high
+        id: compose-guard
+        uses: dev-profectus/compose-guard@5999964febbd658fd92e3cddb99452766fe38937 # v1.10.0
+        with:
+          path: scripts
+          ignore: CG002
+          fail-on: high
+          format: github
+
+      - name: compose-guard score
+        env:
+          SCORE: ${{ steps.compose-guard.outputs.score }}
+        run: test -n "$SCORE" && echo "::notice title=compose-guard::lowest score $SCORE/100"
