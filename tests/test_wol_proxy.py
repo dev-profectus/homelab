@@ -6,7 +6,9 @@ import contextlib
 import http.client
 import http.server
 import importlib.util
+import os
 import socket
+import tempfile
 import threading
 import time
 import unittest
@@ -34,6 +36,28 @@ class Ollama(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.end_headers()
         self.wfile.write(body)
+
+    def log_message(self, *_args: object) -> None:
+        pass
+
+
+class BrokenOllama(http.server.BaseHTTPRequestHandler):
+    """Gives up in the middle of its answer: chunked for /api/chat, with a length otherwise."""
+
+    protocol_version = "HTTP/1.1"
+
+    def do_POST(self) -> None:
+        self.rfile.read(int(self.headers["Content-Length"]))
+        self.send_response(200)
+        if self.path == "/api/chat":
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            self.wfile.write(b"5\r\nhello\r\n")
+        else:
+            self.send_header("Content-Length", "100")
+            self.end_headers()
+            self.wfile.write(b"hello")
+        self.close_connection = True
 
     def log_message(self, *_args: object) -> None:
         pass
@@ -169,6 +193,62 @@ class ConcurrencyTests(ProxyTest):
         self.patch(proxy.subprocess, "run", unittest.mock.Mock(side_effect=FileNotFoundError))
         self.patch(proxy.time, "sleep", lambda _seconds, wait=threading.Event().wait: wait(0.05))
         self.assertEqual(self.request("POST", "/api/chat", b"{}")[0], 504)
+
+
+class BrokenUpstreamTests(ProxyTest):
+    def answer(self, path: str) -> bytes:
+        """Everything the proxy sends until it closes the connection."""
+        self.patch(proxy, "TARGET_HOST", "127.0.0.1")
+        self.patch(proxy, "TARGET_PORT", self.serve(BrokenOllama))
+        client = socket.create_connection(("127.0.0.1", self.port), timeout=10)
+        self.addCleanup(client.close)
+        client.sendall(f"POST {path} HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n{{}}".encode())
+        received = bytearray()
+        while chunk := client.recv(65536):
+            received += chunk
+        return bytes(received)
+
+    def test_a_stream_that_breaks_off_is_cut_and_gets_no_second_answer(self) -> None:
+        raw = self.answer("/api/chat")
+        self.assertTrue(raw.startswith(b"HTTP/1.1 200"), raw)
+        self.assertEqual(raw.count(b"HTTP/1.1"), 1, raw)
+        self.assertTrue(raw.endswith(b"5\r\nhello\r\n"), raw)  # no final chunk
+
+    def test_an_answer_that_breaks_off_before_it_is_sent_is_a_502(self) -> None:
+        raw = self.answer("/api/generate")
+        self.assertTrue(raw.startswith(b"HTTP/1.1 502"), raw)
+        self.assertEqual(raw.count(b"HTTP/1.1"), 1, raw)
+
+
+class CacheTests(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = folder.name
+        patcher = unittest.mock.patch.object(proxy, "CACHE_DIR", self.folder)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_two_requests_can_save_the_cache_at_once(self) -> None:
+        replace = os.replace
+        sources: list[str] = []
+
+        def meanwhile(source: str, destination: str) -> None:
+            sources.append(source)
+            if len(sources) == 1:  # another request, between this write and its rename
+                proxy.save_cache("tags.json", b"second")
+            replace(source, destination)
+
+        with unittest.mock.patch.object(proxy.os, "replace", meanwhile):
+            proxy.save_cache("tags.json", b"first")
+        self.assertEqual(proxy.load_cache("tags.json", b""), b"first")
+        self.assertEqual(os.listdir(self.folder), ["tags.json"])
+
+    def test_a_save_that_fails_leaves_no_file_behind(self) -> None:
+        failing = unittest.mock.patch.object(proxy.os, "replace", side_effect=OSError("disk full"))
+        with failing, self.assertRaises(OSError):
+            proxy.save_cache("tags.json", b"data")
+        self.assertEqual(os.listdir(self.folder), [])
 
 
 class UnitTests(unittest.TestCase):

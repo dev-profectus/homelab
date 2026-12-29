@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Lightweight streaming HTTP proxy that wakes a GPU Ollama host via Wake-on-LAN on demand."""
+import contextlib
 import http.client
 import http.server
 import json
 import os
 import socket
 import subprocess
+import tempfile
 import threading
 import time
 
@@ -71,10 +73,15 @@ def wake_and_wait():
 
 def save_cache(name, data):
     os.makedirs(CACHE_DIR, exist_ok=True)
-    path = os.path.join(CACHE_DIR, name)
-    with open(path + ".tmp", "wb") as f:
-        f.write(data)
-    os.replace(path + ".tmp", path)
+    # A file of its own: requests served at the same time must not share the half-written one.
+    fd, tmp = tempfile.mkstemp(dir=CACHE_DIR, prefix=f"{name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, os.path.join(CACHE_DIR, name))
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(tmp)
 
 
 def load_cache(name, default_bytes):
@@ -155,6 +162,7 @@ class OllamaWoLHandler(http.server.BaseHTTPRequestHandler):
             fwd_headers["Content-Length"] = str(len(body))
 
         conn = http.client.HTTPConnection(TARGET_HOST, TARGET_PORT, timeout=300)
+        headers_sent = False
         try:
             conn.request(self.command, path, body=body, headers=fwd_headers)
             resp = conn.getresponse()
@@ -162,21 +170,25 @@ class OllamaWoLHandler(http.server.BaseHTTPRequestHandler):
             if resp.status == 200 and (path.startswith("/api/tags") or path.startswith("/api/version")):
                 data = resp.read()
                 save_cache("tags.json" if path.startswith("/api/tags") else "version.json", data)
+                headers_sent = True
                 return self.send_json_bytes(resp.status, data, resp.getheader("Content-Type", "application/json"))
 
+            whole = resp.getheader("Content-Length") is not None and not resp.chunked
+            # Read before the status line is queued, so that a failure can still be a clean 502.
+            data = resp.read() if whole else b""
             self.send_response(resp.status, resp.reason)
             if resp.getheader("Content-Type"):
                 self.send_header("Content-Type", resp.getheader("Content-Type"))
-            cl = resp.getheader("Content-Length")
-            if cl is not None and not resp.chunked:
-                data = resp.read()
+            if whole:
                 self.send_header("Content-Length", str(len(data)))
                 self.send_header("Connection", "close")
+                headers_sent = True
                 self.end_headers()
                 self.wfile.write(data)
             else:
                 self.send_header("Transfer-Encoding", "chunked")
                 self.send_header("Connection", "close")
+                headers_sent = True
                 self.end_headers()
                 while True:
                     chunk = resp.read1(4096)
@@ -187,7 +199,11 @@ class OllamaWoLHandler(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(b"0\r\n\r\n")
             self.wfile.flush()
         except (OSError, http.client.HTTPException):
-            self.send_json_bytes(502, b'{"error":"Upstream GPU backend error"}')
+            if headers_sent:
+                # Part of the answer has gone: closing is the only way left to say it is incomplete.
+                self.close_connection = True
+            else:
+                self.send_json_bytes(502, b'{"error":"Upstream GPU backend error"}')
         finally:
             conn.close()
 
